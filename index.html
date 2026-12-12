@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>紙雕童話書房 · Papercraft Fairytale Study</title>
+  <link rel="stylesheet" href="./styles/main.css" />
+</head>
+<body>
+  <!-- Cozy Wooden Study Bookshelf Lobby -->
+  <section id="bookshelfScreen" class="screen active" aria-label="Storybook Bookshelf"></section>
+
+  <!-- Full-Screen 3D Papercraft Storybook Reader -->
+  <section id="readerScreen" class="screen" aria-label="3D Pop-up Storybook">
+    <div class="sky-backdrop">
+      <canvas id="papercraftCanvas"></canvas>
+      <div class="paper-vignette" aria-hidden="true"></div>
+    </div>
+    <div id="readerHud" class="reader-hud"></div>
+  </section>
+
+  <!-- Magical Book-Opening Paper Transition -->
+  <div id="bookTransition" class="book-transition" aria-hidden="true">
+    <div class="page-leaf left"></div>
+    <div class="page-leaf right"></div>
+    <div class="transition-emblem">✦</div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
