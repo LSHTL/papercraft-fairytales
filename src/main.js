@@ -1,5 +1,6 @@
 import { BookshelfView } from './ui/bookshelf.js';
 import { ReaderHUD } from './ui/readerHUD.js';
+import { CinematicCutscene } from './ui/cinematicCutscene.js';
 import { PapercraftWorld } from './engine/world.js';
 import { CozySoundscape } from './audio/soundscape.js';
 import { VoiceManager } from './audio/voiceManager.js';
@@ -8,7 +9,7 @@ const state = {
   view: 'bookshelf', // 'bookshelf' | 'reader'
   story: null,
   sceneIndex: 0,
-  lang: 'yue', // default: Cantonese (廣東話配音 + 標準繁體書面語字幕)
+  lang: 'yue', // default: Cantonese voice + standard written Traditional Chinese subtitles
   secondaryLang: null, // null | 'en' | 'cmn' | 'yue'
   showCaptions: true,
   autoPlay: true,
@@ -22,14 +23,33 @@ const state = {
 let autoAdvanceTimer = null;
 let cueSyncRaf = null;
 let firedCueSet = new Set();
+let cutsceneDismissedForTurn = false;
+let cutsceneOpenedForTurn = false;
+let cutsceneStartOverride = null; // 0 when user explicitly clicks "欣賞本章動畫"
 
 const shelfEl = document.getElementById('bookshelfScreen');
 const readerEl = document.getElementById('readerScreen');
 const canvasEl = document.getElementById('papercraftCanvas');
 const hudEl = document.getElementById('readerHud');
+const cinemaEl = document.getElementById('cinemaOverlay');
 const transitionOverlay = document.getElementById('bookTransition');
 
 const soundscape = new CozySoundscape();
+
+const cutscenePlayer = new CinematicCutscene(cinemaEl, {
+  onClose: () => {
+    cutsceneDismissedForTurn = true;
+  },
+  onReplay: () => {
+    goToScene(state.sceneIndex, { silentPageTurn: true, immediateCutscene: true });
+  },
+  onSelectLang: (newLang) => {
+    if (state.lang === newLang) return;
+    state.lang = newLang;
+    if (state.secondaryLang === newLang) state.secondaryLang = null;
+    goToScene(state.sceneIndex, { silentPageTurn: true, immediateCutscene: cutscenePlayer.active });
+  },
+});
 
 const voiceManager = new VoiceManager({
   onSpeakingChange: (speaking) => {
@@ -40,8 +60,13 @@ const voiceManager = new VoiceManager({
     }
   },
   onNarrationComplete: () => {
-    // Ensure any tail-end cues fire at narration end
     flushRemainingCues();
+    if (cutscenePlayer.active) {
+      cutscenePlayer.setProgress(1.0);
+      setTimeout(() => {
+        if (cutscenePlayer.active) cutscenePlayer.close();
+      }, 950);
+    }
     clearTimeout(autoAdvanceTimer);
     if (
       state.view === 'reader' &&
@@ -53,7 +78,7 @@ const voiceManager = new VoiceManager({
         if (state.view === 'reader' && state.autoPlay) {
           goToScene(state.sceneIndex + 1);
         }
-      }, 1900);
+      }, 2100);
     }
   },
 });
@@ -74,6 +99,17 @@ function ensureWorld() {
   });
   state.totalCount = world.getTotalDiscoverables();
   return world;
+}
+
+function preloadStoryCutscenes(story) {
+  if (!story || !story.scenes) return;
+  story.scenes.forEach((sc) => {
+    if (!sc.cutscene || !sc.cutscene.shots) return;
+    sc.cutscene.shots.forEach((shot) => {
+      const img = new Image();
+      img.src = shot.img;
+    });
+  });
 }
 
 function playCueSfx(sfx) {
@@ -118,7 +154,10 @@ function dispatchCue(cue, idx) {
   if (world) {
     world.executeCue(cue);
   }
-  playCueSfx(cue.sfx);
+  // Avoid duplicating SFX if the cutscene shot itself handles SFX
+  if (!cutscenePlayer.active) {
+    playCueSfx(cue.sfx);
+  }
 }
 
 function flushRemainingCues() {
@@ -141,6 +180,32 @@ function startCueSyncLoop() {
         dispatchCue(cues[i], i);
       }
     }
+
+    // Immersive Anime Cutscene timeline sync
+    if (sceneCfg.cutscene && !cutsceneDismissedForTurn) {
+      const startAt = cutsceneStartOverride !== null ? cutsceneStartOverride : sceneCfg.cutscene.triggerAt;
+      const endAt = sceneCfg.cutscene.endAt || 0.99;
+
+      if (!cutsceneOpenedForTurn && progress >= startAt) {
+        cutsceneOpenedForTurn = true;
+        cutscenePlayer.open(sceneCfg.cutscene, {
+          scene: sceneCfg,
+          lang: state.lang,
+          secondaryLang: state.secondaryLang,
+          onShotSfx: (sfx) => playCueSfx(sfx),
+        });
+      }
+
+      if (cutscenePlayer.active) {
+        const span = Math.max(0.05, endAt - startAt);
+        const norm = (progress - startAt) / span;
+        cutscenePlayer.setProgress(norm);
+        if (progress >= 0.999) {
+          cutscenePlayer.close();
+        }
+      }
+    }
+
     cueSyncRaf = requestAnimationFrame(tick);
   };
   cueSyncRaf = requestAnimationFrame(tick);
@@ -171,6 +236,7 @@ const readerHUD = new ReaderHUD(hudEl, {
   onBackToShelf: () => {
     clearTimeout(autoAdvanceTimer);
     stopCueSyncLoop();
+    cutscenePlayer.close();
     voiceManager.stop();
     soundscape.playPageTurn();
     soundscape.stopBgm();
@@ -184,8 +250,7 @@ const readerHUD = new ReaderHUD(hudEl, {
     if (state.lang === newLang) return;
     state.lang = newLang;
     if (state.secondaryLang === newLang) state.secondaryLang = null;
-    // Re-sync the current chapter's visual cues cleanly with the newly selected voiceover
-    goToScene(state.sceneIndex, { silentPageTurn: true });
+    goToScene(state.sceneIndex, { silentPageTurn: true, immediateCutscene: cutscenePlayer.active });
   },
   onToggleAutoPlay: () => {
     state.autoPlay = !state.autoPlay;
@@ -215,10 +280,20 @@ const readerHUD = new ReaderHUD(hudEl, {
       state.secondaryLang = null;
     }
     readerHUD.update(state);
+    if (cutscenePlayer.active && state.story) {
+      cutscenePlayer.updateText({
+        scene: state.story.scenes[state.sceneIndex],
+        lang: state.lang,
+        secondaryLang: state.secondaryLang,
+      });
+    }
   },
   onToggleCaptions: () => {
     state.showCaptions = !state.showCaptions;
     readerHUD.update(state);
+  },
+  onWatchCutscene: () => {
+    goToScene(state.sceneIndex, { silentPageTurn: true, immediateCutscene: true });
   },
   onPrev: () => {
     if (state.sceneIndex > 0) {
@@ -234,7 +309,6 @@ const readerHUD = new ReaderHUD(hudEl, {
     }
   },
   onReplay: () => {
-    // Re-stage chapter & replay voiceover + all synchronized 3D visual cues from 0%
     goToScene(state.sceneIndex, { silentPageTurn: true });
   },
   onJumpScene: (idx) => {
@@ -245,6 +319,7 @@ const readerHUD = new ReaderHUD(hudEl, {
 function openStoryWithTransition(story) {
   state.story = story;
   state.sceneIndex = 0;
+  preloadStoryCutscenes(story);
 
   transitionOverlay.classList.add('active');
   setTimeout(() => {
@@ -263,10 +338,14 @@ function openStoryWithTransition(story) {
   }, 980);
 }
 
-function goToScene(index, { silentPageTurn = false } = {}) {
+function goToScene(index, { silentPageTurn = false, immediateCutscene = false } = {}) {
   if (!state.story) return;
   clearTimeout(autoAdvanceTimer);
   firedCueSet = new Set();
+  cutsceneDismissedForTurn = false;
+  cutsceneOpenedForTurn = false;
+  cutsceneStartOverride = immediateCutscene ? 0.0 : null;
+  cutscenePlayer.close();
 
   const clamped = Math.max(0, Math.min(state.story.scenes.length - 1, index));
   state.sceneIndex = clamped;
@@ -303,6 +382,11 @@ function playCurrentSceneNarration() {
 // Keyboard shortcuts for smooth storybook reading
 window.addEventListener('keydown', (e) => {
   if (state.view !== 'reader' || !state.story) return;
+  if (e.key === 'Escape' && cutscenePlayer.active) {
+    cutscenePlayer.close();
+    cutsceneDismissedForTurn = true;
+    return;
+  }
   if (e.key === 'ArrowRight') {
     if (state.sceneIndex < state.story.scenes.length - 1) goToScene(state.sceneIndex + 1);
   } else if (e.key === 'ArrowLeft') {
