@@ -1,4 +1,4 @@
-// 《三隻小豬》完整精裝版（忠於經典原著・迪士尼標準六階段敘事結構・10 幕飽滿章節）
+// 《三隻小豬》完整精裝版（忠於經典原著・迪士尼標準六階段敘事結構・10 幕飽滿章節・全音畫同步時間軸）
 // 字幕（subtitle）全面採用標準書面語；廣東話配音（narration.yue）採用親切自然港式口語
 export const threeLittlePigsStory = {
   id: 'three-little-pigs',
@@ -29,6 +29,7 @@ export const threeLittlePigsStory = {
     // ==================== 第一階段：平靜日常（Ordinary World） ====================
     {
       id: 'scene_0',
+      durationSec: 17,
       stage: { yue: '一・平靜日常', cmn: '一・平静日常', en: 'I · Ordinary World' },
       chapterLabel: { yue: '第一章・山谷裡的小農舍', cmn: '第一章・山谷里的小农舍', en: 'Chapter 1 · The Valley Farmhouse' },
       camera: { x: -0.6, y: 11.8, z: 14.6, lookX: -0.6, lookY: 0.9, lookZ: -0.6 },
@@ -52,6 +53,11 @@ export const threeLittlePigsStory = {
       ],
       wolfState: 'hidden',
       housesState: { straw: 'folded', stick: 'folded', brick: 'folded' },
+      cues: [
+        { at: 0.38, type: 'highlight_pig', pigIndex: 0 },
+        { at: 0.58, type: 'highlight_pig', pigIndex: 1 },
+        { at: 0.74, type: 'highlight_pig', pigIndex: 2 },
+      ],
       subtitle: {
         yue: '從前，在一座陽光和煦的山谷裡，有一間溫馨的小農舍，住著豬媽媽和她的三個孩子。三隻小豬雖然同住一屋，性格卻各有不同：豬大哥最愛玩耍與睡懶覺，凡事總想圖個省力；豬二哥活潑好動，做事總是急急忙忙；只有最小的豬三弟生性踏實細心，無論做什麼都願意一步一腳印地慢慢做好。',
         cmn: '从前，在一座阳光和煦的山谷里，有一间温馨的小农舍，住着猪妈妈和她的三个孩子。三只小猪虽然同住一屋，性格却各有不同：猪大哥最爱玩耍与睡懒觉，凡事总想图个省力；猪二哥活泼好动，做事总是急急忙忙；只有最小的猪三弟生性踏实细心，无论做什么都愿意一步一个脚印地慢慢做好。',
@@ -68,9 +74,10 @@ export const threeLittlePigsStory = {
     // ==================== 第二階段：觸發與出發（Call to Adventure） ====================
     {
       id: 'scene_1',
+      durationSec: 20,
       stage: { yue: '二・出發啟程', cmn: '二・出发启程', en: 'II · Call to Adventure' },
       chapterLabel: { yue: '第二章・告別媽媽，踏上旅程', cmn: '第二章・告别妈妈，踏上旅程', en: 'Chapter 2 · Farewell & Setting Out' },
-      camera: { x: 2.2, y: 12.2, z: 15.2, lookX: 2.4, lookY: 0.9, lookZ: 0.4 },
+      camera: { x: 1.6, y: 12.2, z: 15.2, lookX: 1.8, lookY: 0.9, lookZ: 0.2 },
       lighting: {
         skyTop: '#f6e4b8',
         skyBottom: '#fcf0d4',
@@ -84,13 +91,28 @@ export const threeLittlePigsStory = {
         starsOpacity: 0,
       },
       unlockZones: [0],
+      // Start gathered outside Mom's cottage listening to her advice
       pigPositions: [
-        { x: 1.2, z: 2.1, rotY: 0.25 },
-        { x: 2.8, z: 2.4, rotY: 0.2 },
-        { x: 4.3, z: 1.9, rotY: 0.15 },
+        { x: -2.0, z: -0.2, rotY: 0.1 },
+        { x: -0.8, z: 0.1, rotY: 0.0 },
+        { x: 0.4, z: -0.1, rotY: -0.15 },
       ],
       wolfState: 'hidden',
       housesState: { straw: 'folded', stick: 'folded', brick: 'folded' },
+      cues: [
+        { at: 0.25, type: 'warm_smoke', target: 'farmhouse' },
+        {
+          at: 0.70,
+          type: 'move_pigs',
+          speed: 3.4,
+          positions: [
+            { x: 2.2, z: 2.2, rotY: 0.25 },
+            { x: 3.8, z: 2.4, rotY: 0.2 },
+            { x: 5.2, z: 1.9, rotY: 0.15 },
+          ],
+          sfx: 'sparkle',
+        },
+      ],
       subtitle: {
         yue: '日子一天天過去，三隻小豬漸漸長大了，原本的小農舍再也住不下四口人。這天清晨，豬媽媽溫柔地摸著孩子們的頭說：「孩子們，你們已經長大，該到外面的世界尋找屬於自己的生活，各自建造一間穩固的房子了。記住，無論做什麼都要用心，更要提防森林裡的大灰狼！」三隻小豬背起小包袱，依依不捨地向媽媽揮手道別，踏上了通往山谷深處的田園小路。',
         cmn: '日子一天天过去，三只小猪渐渐长大了，原本的小农舍再也住不下四口人。这天清晨，猪妈妈温柔地摸着孩子们的头说：「孩子们，你们已经长大，该到外面的世界寻找属于自己的生活，各自建造一间稳固的房子了。记住，无论做什么都要用心，更要提防森林里的大灰狼！」三只小猪背起小包袱，依依不舍地向妈妈挥手道别，踏上了通往山谷深处的田园小路。',
@@ -107,9 +129,10 @@ export const threeLittlePigsStory = {
     // ==================== 第三階段：嘗試與建造（Rising Action / Choices） ====================
     {
       id: 'scene_2',
+      durationSec: 20,
       stage: { yue: '三・築屋試煉', cmn: '三・筑屋试炼', en: 'III · Building Homes' },
       chapterLabel: { yue: '第三章・越過木橋與稻草屋', cmn: '第三章・越过木桥与稻草屋', en: 'Chapter 3 · The Straw Cottage' },
-      camera: { x: 14.2, y: 12.0, z: 15.0, lookX: 14.0, lookY: 0.9, lookZ: -0.2 },
+      camera: { x: 13.8, y: 12.2, z: 15.2, lookX: 13.6, lookY: 0.9, lookZ: -0.2 },
       lighting: {
         skyTop: '#f5e0ae',
         skyBottom: '#fbf0d1',
@@ -123,13 +146,34 @@ export const threeLittlePigsStory = {
         starsOpacity: 0,
       },
       unlockZones: [0, 1],
+      // Pigs start crossing the wooden bridge; Straw House stays FOLDED until Pig 1 builds it!
+      startPigPositions: [
+        { x: 5.4, z: 2.3, rotY: 0.15 },
+        { x: 6.4, z: 2.5, rotY: 0.15 },
+        { x: 7.2, z: 2.2, rotY: 0.15 },
+      ],
       pigPositions: [
-        { x: 15.2, z: 1.8, rotY: -0.3 },
-        { x: 18.6, z: 0.7, rotY: 0.2 },
-        { x: 20.1, z: 1.2, rotY: 0.15 },
+        { x: 12.4, z: 0.9, rotY: -0.1 },
+        { x: 13.8, z: 1.7, rotY: 0.1 },
+        { x: 15.2, z: 1.9, rotY: 0.1 },
       ],
       wolfState: 'hidden',
-      housesState: { straw: 'up', stick: 'folded', brick: 'folded' },
+      housesState: { straw: 'folded', stick: 'folded', brick: 'folded' },
+      cues: [
+        { at: 0.28, type: 'highlight_pig', pigIndex: 0, burstAt: [12.2, 1.0, -1.6], burstKind: 'straw' },
+        { at: 0.54, type: 'build_house', house: 'straw', sfx: 'popup' },
+        {
+          at: 0.75,
+          type: 'move_pigs',
+          speed: 3.6,
+          dancePigs: [0],
+          positions: [
+            { x: 15.2, z: 1.6, rotY: -0.25 },
+            { x: 19.2, z: 0.7, rotY: 0.2 },
+            { x: 20.6, z: 1.1, rotY: 0.15 },
+          ],
+        },
+      ],
       subtitle: {
         yue: '三兄弟走過清澈小溪上的拱形木橋，來到一片金黃燦爛的麥田。豬大哥一眼看見滿地乾燥柔軟的稻草，眼睛頓時亮了起來：「用稻草蓋房子又輕便又省事，一個上午就能完工！」說完，他飛快地捆起一束束稻草，草草搭起了一間金黃色的稻草屋。看著剛搭好的屋子，豬大哥得意洋洋地躺到草地上，開心地曬太陽、打起盹來，早已把媽媽的叮嚀拋在腦後。',
         cmn: '三兄弟走过清澈小溪上的拱形木桥，来到一片金黄灿烂的麦田。猪大哥一眼看见满地干燥柔软的稻草，眼睛顿时亮了起来：「用稻草盖房子又轻便又省事，一个上午就能完工！」说完，他飞快地捆起一束束稻草，草草搭起了一间金黄色的稻草屋。看着刚搭好的屋子，猪大哥得意洋洋地躺到草地上，开心地晒太阳、打起盹来，早已把妈妈的叮咛抛在脑后。',
@@ -144,6 +188,7 @@ export const threeLittlePigsStory = {
     },
     {
       id: 'scene_3',
+      durationSec: 20,
       stage: { yue: '三・築屋試煉', cmn: '三・筑屋试炼', en: 'III · Building Homes' },
       chapterLabel: { yue: '第四章・松林中的木頭屋', cmn: '第四章・松林中的木头屋', en: 'Chapter 4 · The Stick Cabin' },
       camera: { x: 28.4, y: 12.0, z: 15.0, lookX: 28.2, lookY: 0.9, lookZ: -0.2 },
@@ -160,13 +205,34 @@ export const threeLittlePigsStory = {
         starsOpacity: 0,
       },
       unlockZones: [0, 1, 2],
+      // Stick Cabin starts FOLDED until Pig 2 hammers & builds it!
+      startPigPositions: [
+        { x: 15.6, z: 1.6, rotY: 0.2 },
+        { x: 22.8, z: 0.5, rotY: 0.2 },
+        { x: 24.0, z: 0.9, rotY: 0.2 },
+      ],
       pigPositions: [
-        { x: 26.8, z: 2.0, rotY: 0.4 },
-        { x: 28.9, z: 1.9, rotY: -0.25 },
-        { x: 33.2, z: 0.9, rotY: 0.15 },
+        { x: 15.6, z: 1.6, rotY: 0.2 },
+        { x: 29.6, z: 0.8, rotY: -0.2 },
+        { x: 27.6, z: 1.8, rotY: 0.15 },
       ],
       wolfState: 'hidden',
-      housesState: { straw: 'up', stick: 'up', brick: 'folded' },
+      housesState: { straw: 'up', stick: 'folded', brick: 'folded' },
+      cues: [
+        { at: 0.44, type: 'highlight_pig', pigIndex: 1, sfx: 'hammer', burstAt: [31.5, 1.2, -1.6], burstKind: 'sparkle' },
+        { at: 0.58, type: 'build_house', house: 'stick', sfx: 'popup' },
+        {
+          at: 0.75,
+          type: 'move_pigs',
+          speed: 5.5,
+          dancePigs: [0, 1],
+          positions: [
+            { x: 26.8, z: 2.0, rotY: 0.4 },
+            { x: 28.9, z: 1.9, rotY: -0.25 },
+            { x: 34.2, z: 1.0, rotY: 0.15 },
+          ],
+        },
+      ],
       subtitle: {
         yue: '豬二哥與豬三弟繼續往前走，走進了一片散發著松木清香的樹林。豬二哥撿起地上的樹枝與圓木，興沖沖地說：「稻草屋太單薄了，我用木頭來蓋房子，肯定結實得多，而且同樣很快就能完成！」他拿起鐵鎚叮叮噹噹地敲了一整天，果然搭出一間看起來頗為精緻的小木屋。房子一完工，豬二哥便迫不及待地拉著大哥一起唱歌跳舞，還笑三弟做事太慢。',
         cmn: '猪二哥与猪小弟继续往前走，走进了一片散发着松木清香的树林。猪二哥捡起地上的树枝与圆木，兴冲冲地说：「稻草屋太单薄了，我用木头来盖房子，肯定结实得多，而且同样很快就能完成！」他拿起铁锤叮叮当当地敲了一整天，果然搭出一间看起来颇为精致的小木屋。房子一完工，猪二哥便迫不及待地拉着大哥一起唱歌跳舞，还笑三弟做事太慢。',
@@ -181,6 +247,7 @@ export const threeLittlePigsStory = {
     },
     {
       id: 'scene_4',
+      durationSec: 21,
       stage: { yue: '三・築屋試煉', cmn: '三・筑屋试炼', en: 'III · Building Homes' },
       chapterLabel: { yue: '第五章・一磚一瓦的紅磚屋', cmn: '第五章・一砖一瓦的红砖屋', en: 'Chapter 5 · Brick by Sturdy Brick' },
       camera: { x: 42.5, y: 12.2, z: 15.2, lookX: 42.5, lookY: 1.0, lookZ: -0.2 },
@@ -193,17 +260,39 @@ export const threeLittlePigsStory = {
         sunPos: [54, 18, 15],
         ambientColor: '#ddbe97',
         ambientIntensity: 0.85,
-        windowGlow: 0.3,
+        windowGlow: 0.14,
         starsOpacity: 0,
       },
       unlockZones: [0, 1, 2, 3],
+      // Brick House starts FOLDED until Pig 3 carefully lays brick by brick!
+      startPigPositions: [
+        { x: 15.6, z: 1.8, rotY: 0.2 },
+        { x: 28.8, z: 1.8, rotY: -0.2 },
+        { x: 36.4, z: 1.0, rotY: 0.2 },
+      ],
       pigPositions: [
         { x: 15.6, z: 1.8, rotY: 0.2 },
         { x: 28.8, z: 1.8, rotY: -0.2 },
-        { x: 42.5, z: 2.3, rotY: -0.2 },
+        { x: 39.8, z: 0.6, rotY: 0.2 },
       ],
       wolfState: 'hidden',
-      housesState: { straw: 'up', stick: 'up', brick: 'up' },
+      housesState: { straw: 'up', stick: 'up', brick: 'folded' },
+      cues: [
+        { at: 0.30, type: 'highlight_pig', pigIndex: 2, sfx: 'hammer', burstAt: [39.2, 1.2, -1.4], burstKind: 'sparkle' },
+        { at: 0.50, type: 'build_house', house: 'brick', sfx: 'brick_chord' },
+        {
+          at: 0.74,
+          type: 'move_pigs',
+          speed: 3.2,
+          positions: [
+            { x: 15.6, z: 1.8, rotY: 0.2 },
+            { x: 28.8, z: 1.8, rotY: -0.2 },
+            { x: 42.5, z: 2.3, rotY: -0.2 },
+          ],
+          windowGlow: 0.42,
+        },
+        { at: 0.76, type: 'warm_smoke', target: 'brick' },
+      ],
       subtitle: {
         yue: '豬三弟並沒有理會哥哥們的玩笑，他獨自來到開滿野花的山坡上，挑選了最堅硬的紅磚與厚實的水泥。烈日當空，他一塊又一塊地搬運紅磚，細心抹平泥漿，日復一日地把四面牆壁砌得筆直牢靠，又裝上厚重的橡木門，在屋頂砌出一座高高的磚煙囪和溫暖的壁爐。看著終於落成的紅磚屋，三弟擦去額頭的汗水微笑著說：「花點功夫建得穩固些，以後無論風吹雨打都不怕了。」',
         cmn: '猪小弟并没有理会哥哥们的玩笑，他独自来到开满野花的山坡上，挑选了最坚硬的红砖与厚实的水泥。烈日当空，他一块又一块地搬运红砖，细心抹平泥浆，日复一日地把四面墙壁砌得笔直牢靠，又装上厚重的橡木门，在屋顶砌出一座高高的砖烟囱和温暖的壁炉。看着终于落成的红砖屋，三弟擦去额头的汗水微笑着说：「花点功夫建得稳固些，以后无论风吹雨打都不怕了。」',
@@ -220,6 +309,7 @@ export const threeLittlePigsStory = {
     // ==================== 第四階段：危機與低谷（Crisis & Darkest Moment） ====================
     {
       id: 'scene_5',
+      durationSec: 23,
       stage: { yue: '四・危機降臨', cmn: '四・危机降临', en: 'IV · Crisis Strikes' },
       chapterLabel: { yue: '第六章・大灰狼吹倒稻草屋', cmn: '第六章・大灰狼吹倒稻草屋', en: 'Chapter 6 · Down Goes the Straw House' },
       camera: { x: 15.2, y: 12.2, z: 15.4, lookX: 15.2, lookY: 0.9, lookZ: -0.2 },
@@ -236,13 +326,34 @@ export const threeLittlePigsStory = {
         starsOpacity: 0.1,
       },
       unlockZones: [0, 1, 2, 3],
-      pigPositions: [
-        { x: 25.4, z: 1.5, rotY: 0.25 },
-        { x: 28.6, z: 1.8, rotY: -0.45 },
+      // Straw House STARTS STANDING UPRIGHT! Wolf sneaks out, knocks, huffs & puffs, THEN it collapses!
+      startPigPositions: [
+        { x: 15.4, z: 1.1, rotY: -0.2 },
+        { x: 28.6, z: 1.8, rotY: -0.3 },
         { x: 42.5, z: 2.2, rotY: -0.3 },
       ],
-      wolfState: 'at_straw_house',
-      housesState: { straw: 'blown', stick: 'up', brick: 'up' },
+      pigPositions: [
+        { x: 15.4, z: 1.1, rotY: -0.2 },
+        { x: 28.6, z: 1.8, rotY: -0.3 },
+        { x: 42.5, z: 2.2, rotY: -0.3 },
+      ],
+      wolfState: 'approaching_straw',
+      housesState: { straw: 'up', stick: 'up', brick: 'up' },
+      cues: [
+        { at: 0.16, type: 'wolf_cue', state: 'at_straw', sfx: 'knock' },
+        { at: 0.58, type: 'wolf_cue', state: 'blowing_straw', sfx: 'wolf_blow', shakeHouse: { key: 'straw', intensity: 0.24, duration: 1.8 } },
+        { at: 0.68, type: 'collapse_house', house: 'straw', sfx: 'collapse' },
+        {
+          at: 0.79,
+          type: 'move_pigs',
+          speed: 9.5,
+          positions: [
+            { x: 26.0, z: 1.5, rotY: 0.2 },
+            { x: 28.6, z: 1.8, rotY: -0.45 },
+            { x: 42.5, z: 2.2, rotY: -0.3 },
+          ],
+        },
+      ],
       subtitle: {
         yue: '黃昏時分，山谷染上一層淡淡的暮色，一隻飢腸轆轆的大灰狼從樹林裡溜了出來。他循著氣味來到稻草屋前，敲著門喊道：「小豬，小豬，快開門讓我進去！」豬大哥嚇得雙腿發抖，連忙回喊：「不行，不行，摸摸我下巴上的鬍鬚也不讓你進！」大灰狼冷笑一聲說：「那我就吸足一口氣、用力一吹，把你的房子吹倒！」只聽見「呼——！」的一聲狂風大作，輕飄飄的稻草屋瞬間散成漫天草屑！豬大哥嚇得拔腿就跑，一路狂奔去投靠二哥。',
         cmn: '黄昏时分，山谷染上一层淡淡的暮色，一只饥肠辘辘的大灰狼从树林里溜了出来。他循着气味来到稻草屋前，敲着门喊道：「小猪，小猪，快开门让我进去！」猪大哥吓得双腿发抖，连忙回喊：「不行，不行，摸摸我下巴上的胡须也不让你进！」大灰狼冷笑一声说：「那我就吸足一口气、用力一吹，把你的房子吹倒！」只听见「呼——！」的一声狂风大作，轻飘飘的稻草屋瞬间散成漫天草屑！猪大哥吓得拔腿就跑，一路狂奔去投靠二哥。',
@@ -257,6 +368,7 @@ export const threeLittlePigsStory = {
     },
     {
       id: 'scene_6',
+      durationSec: 23,
       stage: { yue: '四・危機降臨', cmn: '四・危机降临', en: 'IV · Crisis Strikes' },
       chapterLabel: { yue: '第七章・木頭屋也轟然倒塌', cmn: '第七章・木头屋也轰然倒塌', en: 'Chapter 7 · The Stick Cabin Falls' },
       camera: { x: 28.6, y: 12.6, z: 15.8, lookX: 28.6, lookY: 0.9, lookZ: -0.2 },
@@ -273,13 +385,34 @@ export const threeLittlePigsStory = {
         starsOpacity: 0.22,
       },
       unlockZones: [0, 1, 2, 3],
-      pigPositions: [
-        { x: 37.8, z: 1.5, rotY: 0.15 },
-        { x: 39.2, z: 1.0, rotY: 0.15 },
-        { x: 42.5, z: 2.2, rotY: -0.6 },
+      // Stick Cabin STARTS STANDING UPRIGHT! Collapses RIGHT when narrator says it collapses!
+      startPigPositions: [
+        { x: 27.6, z: 1.2, rotY: 0.2 },
+        { x: 29.2, z: 1.2, rotY: -0.2 },
+        { x: 42.5, z: 2.2, rotY: -0.5 },
       ],
-      wolfState: 'at_stick_house',
-      housesState: { straw: 'blown', stick: 'blown', brick: 'up' },
+      pigPositions: [
+        { x: 27.8, z: 1.0, rotY: 0.1 },
+        { x: 29.2, z: 1.0, rotY: -0.1 },
+        { x: 42.5, z: 2.2, rotY: -0.5 },
+      ],
+      wolfState: 'approaching_stick',
+      housesState: { straw: 'blown', stick: 'up', brick: 'up' },
+      cues: [
+        { at: 0.15, type: 'wolf_cue', state: 'at_stick', sfx: 'knock' },
+        { at: 0.56, type: 'wolf_cue', state: 'blowing_stick', sfx: 'wolf_blow', shakeHouse: { key: 'stick', intensity: 0.26, duration: 1.9 } },
+        { at: 0.67, type: 'collapse_house', house: 'stick', sfx: 'collapse' },
+        {
+          at: 0.78,
+          type: 'move_pigs',
+          speed: 9.8,
+          positions: [
+            { x: 38.4, z: 1.5, rotY: 0.15 },
+            { x: 39.8, z: 1.0, rotY: 0.15 },
+            { x: 42.5, z: 2.2, rotY: -0.6 },
+          ],
+        },
+      ],
       subtitle: {
         yue: '豬大哥氣喘吁吁地躲進木頭屋、剛鎖上門閂，大灰狼就緊追而至。他重重敲門喊道：「小豬，小豬，快開門讓我進去！」兩隻小豬緊緊抱在一起回答：「不行，不行，摸摸我下巴上的鬍鬚也不讓你進！」大灰狼鼓起腮幫子，吸足一口更深的大氣：「那我就吸氣、吹氣，把這間木頭屋也吹倒！」呼——呼——！一陣猛烈狂風襲來，木板與樹枝在風中劇烈搖晃，隨即啪嗒啪嗒地坍塌在地！兩隻小豬驚慌失措，只能拼命沿著山路逃往三弟的紅磚屋。',
         cmn: '猪大哥气喘吁吁地躲进木头屋、刚锁上门闩，大灰狼就紧追而至。他重重敲门喊道：「小猪，小猪，快开门让我进去！」两只小猪紧紧抱在一起回答：「不行，不行，摸摸我下巴上的胡须也不让你进！」大灰狼鼓起腮帮子，吸足一口更深的大气：「那我就吸气、吹气，把这间木头屋也吹倒！」呼——呼——！一阵猛烈狂风袭来，木板与树枝在风中剧烈摇晃，随即啪嗒啪嗒地坍塌在地！两只小猪惊慌失措，只能拼命沿着山路逃往三弟的红砖屋。',
@@ -296,6 +429,7 @@ export const threeLittlePigsStory = {
     // ==================== 第五階段：高潮對決（Climax & Turning Point） ====================
     {
       id: 'scene_7',
+      durationSec: 23,
       stage: { yue: '五・高潮對決', cmn: '五・高潮对决', en: 'V · Climax' },
       chapterLabel: { yue: '第八章・紋絲不動的紅磚屋', cmn: '第八章・纹丝不动的红砖屋', en: 'Chapter 8 · The Unshakable Brick House' },
       camera: { x: 41.8, y: 12.0, z: 14.8, lookX: 41.8, lookY: 1.1, lookZ: -0.2 },
@@ -312,13 +446,23 @@ export const threeLittlePigsStory = {
         starsOpacity: 0.42,
       },
       unlockZones: [0, 1, 2, 3],
+      startPigPositions: [
+        { x: 39.2, z: 1.5, rotY: 0.2 },
+        { x: 40.4, z: 1.2, rotY: 0.2 },
+        { x: 43.2, z: 1.4, rotY: -0.3 },
+      ],
       pigPositions: [
         { x: 41.2, z: 1.6, rotY: 0.2 },
         { x: 42.5, z: 1.9, rotY: 0.0 },
         { x: 43.8, z: 1.6, rotY: -0.2 },
       ],
-      wolfState: 'at_brick_house',
+      wolfState: 'approaching_brick',
       housesState: { straw: 'blown', stick: 'blown', brick: 'up' },
+      cues: [
+        { at: 0.19, type: 'wolf_cue', state: 'at_brick', sfx: 'knock' },
+        { at: 0.55, type: 'wolf_cue', state: 'blowing_brick', sfx: 'wolf_blow', shakeHouse: { key: 'brick', intensity: 0.045, duration: 1.5 } },
+        { at: 0.77, type: 'wolf_cue', state: 'dizzy', sfx: 'dizzy' },
+      ],
       subtitle: {
         yue: '三弟連忙打開厚重的橡木門讓兩位哥哥進屋，隨即穩穩拴緊大門。不多久，大灰狼便氣勢洶洶地追到紅磚屋前，以為這次同樣勝券在握。他敲門喊道：「小豬，小豬，快讓我進去！」豬三弟沉著冷靜地回答：「休想！摸摸我下巴上的鬍鬚也不讓你進！」大灰狼憤怒地猛吸一口氣，脹紅了臉拼盡全力猛吹：「呼——呼——呼——！」然而，紅磚屋堅固得宛如山石，連一片屋瓦也沒有動搖；反倒把大灰狼自己吹得頭暈眼花、氣喘如牛，怎麼吹都無計可施！',
         cmn: '三弟连忙打开厚重的橡木门让两位哥哥进屋，随即稳稳拴紧大门。不多久，大灰狼便气势汹汹地追到红砖屋前，以为这次同样胜券在握。他敲门喊道：「小猪，小猪，快让我进去！」猪三弟沉着冷静地回答：「休想！摸摸我下巴上的胡须也不让你进！」大灰狼愤怒地猛吸一口气，胀红了脸拼尽全力猛吹：「呼——呼——呼——！」然而，红砖屋坚固得宛如山石，连一片屋瓦也没有动摇；反倒把大灰狼自己吹得头晕眼花、气喘如牛，怎么吹都无计可施！',
@@ -333,9 +477,10 @@ export const threeLittlePigsStory = {
     },
     {
       id: 'scene_8',
+      durationSec: 22,
       stage: { yue: '五・高潮對決', cmn: '五・高潮对决', en: 'V · Climax' },
       chapterLabel: { yue: '第九章・煙囪裡的智慧反擊', cmn: '第九章・烟囱里的智慧反击', en: 'Chapter 9 · Outsmarted at the Chimney' },
-      camera: { x: 42.6, y: 12.4, z: 14.4, lookX: 42.6, lookY: 2.0, lookZ: -1.4 },
+      camera: { x: 42.6, y: 12.6, z: 14.8, lookX: 42.6, lookY: 2.1, lookZ: -1.4 },
       lighting: {
         skyTop: '#4c4f78',
         skyBottom: '#8c6f89',
@@ -345,7 +490,7 @@ export const threeLittlePigsStory = {
         sunPos: [44, 14, 8],
         ambientColor: '#76729c',
         ambientIntensity: 0.74,
-        windowGlow: 1.08,
+        windowGlow: 0.92,
         starsOpacity: 0.7,
       },
       unlockZones: [0, 1, 2, 3],
@@ -354,8 +499,15 @@ export const threeLittlePigsStory = {
         { x: 42.6, z: 2.1, rotY: 0.0 },
         { x: 43.9, z: 1.9, rotY: -0.3 },
       ],
-      wolfState: 'on_chimney',
+      // Wolf STARTS on the ground plotting, climbs on cue, gets blasted by steam on cue, flees into forest on cue!
+      wolfState: 'at_brick',
       housesState: { straw: 'blown', stick: 'blown', brick: 'up' },
+      cues: [
+        { at: 0.20, type: 'wolf_cue', state: 'climbing_chimney', sfx: 'knock' },
+        { at: 0.48, type: 'warm_smoke', target: 'brick_boiling', windowGlow: 1.35 },
+        { at: 0.65, type: 'wolf_cue', state: 'steam_blast', sfx: 'steam_pop' },
+        { at: 0.81, type: 'wolf_cue', state: 'fleeing_forest', dancePigs: [0, 1, 2] },
+      ],
       subtitle: {
         yue: '吹不倒紅磚屋的大灰狼很不甘心，眼珠一轉，抬頭看見屋頂上的高大煙囪，便偷偷順著屋簷爬上屋頂，打算從煙囪鑽進屋內。聰明的豬三弟聽見屋頂傳來沙沙的聲響，立刻看穿了大灰狼的詭計！他鎮定地請哥哥們一起添柴加火，在壁爐上燒起一大鍋滾燙的熱水。正當大灰狼得意洋洋地滑進煙囪時，滾滾熱氣與沸水「噗」的一聲迎面衝上，燙得大灰狼大叫一聲，猛地彈出煙囪，夾著尾巴逃進森林深處，從此再也不敢回來了！',
         cmn: '吹不倒红砖屋的大灰狼很不甘心，眼珠一转，抬头看见屋顶上的高大烟囱，便偷偷顺着屋檐爬上屋顶，打算从烟囱钻进屋内。聪明的猪三弟听见屋顶传来沙沙的声响，立刻看穿了大灰狼的诡计！他镇定地请哥哥们一起添柴加火，在壁炉上烧起一大锅滚烫的热水。正当大灰狼得意洋洋地滑进烟囱时，滚滚热气与沸水「噗」的一声迎面冲上，烫得大灰狼大叫一声，猛地弹出烟囱，夹着尾巴逃进森林深处，从此再也不敢回来了！',
@@ -372,6 +524,7 @@ export const threeLittlePigsStory = {
     // ==================== 第六階段：溫馨結局與蛻變圓滿（Resolution） ====================
     {
       id: 'scene_9',
+      durationSec: 23,
       stage: { yue: '六・溫馨圓滿', cmn: '六・温馨圆满', en: 'VI · Warm Resolution' },
       chapterLabel: { yue: '第十章・星夜暖爐與新的開始', cmn: '第十章・星夜暖炉与新的开始', en: 'Chapter 10 · Starry Fireside & New Beginnings' },
       camera: { x: 42.6, y: 11.8, z: 14.4, lookX: 42.5, lookY: 1.2, lookZ: -0.3 },
@@ -395,6 +548,11 @@ export const threeLittlePigsStory = {
       ],
       wolfState: 'fled',
       housesState: { straw: 'blown', stick: 'blown', brick: 'up' },
+      cues: [
+        { at: 0.36, type: 'warm_smoke', target: 'brick', sfx: 'sparkle' },
+        { at: 0.56, type: 'celebrate_pigs', dancePigs: [0, 1, 2] },
+        { at: 0.84, type: 'starlight_shower', sfx: 'sparkle' },
+      ],
       subtitle: {
         yue: '危險終於過去，溫柔的夜幕緩緩覆蓋整個山谷。滿天繁星輕輕眨眼，彎彎的紙月亮高掛夜空，紅磚屋的窗戶透出暖融融的橘黃燈光。屋裡壁爐燒得劈啪作響，三隻小豬圍坐在一起喝著熱氣騰騰的晚餐。豬大哥與豬二哥真心向三弟道謝，也終於明白了腳踏實地的重要，約定明天起不再偷懶，要跟三弟一起用心築起穩固的家園。在這個靜謐溫馨的童話夜晚，願你也有一個安穩甜美的好夢。晚安。',
         cmn: '危险终于过去，温柔的夜幕缓缓覆盖整个山谷。满天繁星轻轻眨眼，弯弯的纸月亮高挂夜空，红砖屋的窗户透出暖融融的橘黄灯光。屋里壁炉烧得劈啪作响，三只小猪围坐在一起喝着热气腾腾的晚餐。猪大哥与猪二哥真心向三弟道谢，也终于明白了脚踏实地的重要，约定明天起不再偷懒，要跟三弟一起用心筑起稳固的家园。在这个静谧温馨的童话夜晚，愿你也有一个安稳甜美的好梦。晚安。',

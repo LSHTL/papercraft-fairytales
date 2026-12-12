@@ -230,6 +230,107 @@ export class CozySoundscape {
     });
   }
 
+  // Narrative sync cue SFX
+  playDoorKnock() {
+    this.init();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    [0, 0.18, 0.36].forEach((off) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(195, now + off);
+      osc.frequency.exponentialRampToValueAtTime(82, now + off + 0.08);
+      gain.gain.setValueAtTime(0.36, now + off);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + off + 0.1);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(now + off);
+      osc.stop(now + off + 0.11);
+    });
+  }
+
+  playHammerBuild() {
+    this.init();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    [0, 0.22, 0.44, 0.66].forEach((off, i) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(360 + (i % 2) * 80, now + off);
+      osc.frequency.exponentialRampToValueAtTime(150, now + off + 0.08);
+      gain.gain.setValueAtTime(0.24, now + off);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + off + 0.09);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(now + off);
+      osc.stop(now + off + 0.1);
+    });
+  }
+
+  playWolfBlow() {
+    this._playNoiseBurst({ duration: 1.25, freq: 340, sweepTo: 1350, q: 1.9, vol: 0.44 });
+  }
+
+  playHouseCollapse() {
+    this.init();
+    if (!this.ctx) return;
+    this._playNoiseBurst({ duration: 0.72, freq: 1100, sweepTo: 240, q: 0.85, vol: 0.42 });
+    const now = this.ctx.currentTime;
+    [0, 0.14, 0.28].forEach((off, i) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(210 - i * 42, now + off);
+      osc.frequency.exponentialRampToValueAtTime(55, now + off + 0.16);
+      gain.gain.setValueAtTime(0.28, now + off);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + off + 0.18);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(now + off);
+      osc.stop(now + off + 0.2);
+    });
+  }
+
+  playDizzyWhistle() {
+    this.init();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(620, now);
+    osc.frequency.exponentialRampToValueAtTime(340, now + 0.35);
+    osc.frequency.exponentialRampToValueAtTime(520, now + 0.65);
+    osc.frequency.exponentialRampToValueAtTime(260, now + 1.0);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.15, now + 0.08);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 1.05);
+    osc.connect(gain);
+    gain.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 1.1);
+  }
+
+  playSteamPop() {
+    this.init();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    this._playNoiseBurst({ duration: 0.95, freq: 720, sweepTo: 2600, q: 1.4, vol: 0.42 });
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(240, now);
+    osc.frequency.exponentialRampToValueAtTime(860, now + 0.28);
+    gain.gain.setValueAtTime(0.32, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+    osc.connect(gain);
+    gain.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.36);
+  }
+
   playPropSfx(id) {
     this.init();
     if (!this.ctx) return;

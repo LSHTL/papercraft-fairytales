@@ -8,7 +8,7 @@ const state = {
   view: 'bookshelf', // 'bookshelf' | 'reader'
   story: null,
   sceneIndex: 0,
-  lang: 'yue', // default: Cantonese (廣東話)
+  lang: 'yue', // default: Cantonese (廣東話配音 + 標準繁體書面語字幕)
   secondaryLang: null, // null | 'en' | 'cmn' | 'yue'
   showCaptions: true,
   autoPlay: true,
@@ -20,6 +20,8 @@ const state = {
 };
 
 let autoAdvanceTimer = null;
+let cueSyncRaf = null;
+let firedCueSet = new Set();
 
 const shelfEl = document.getElementById('bookshelfScreen');
 const readerEl = document.getElementById('readerScreen');
@@ -38,6 +40,8 @@ const voiceManager = new VoiceManager({
     }
   },
   onNarrationComplete: () => {
+    // Ensure any tail-end cues fire at narration end
+    flushRemainingCues();
     clearTimeout(autoAdvanceTimer);
     if (
       state.view === 'reader' &&
@@ -49,7 +53,7 @@ const voiceManager = new VoiceManager({
         if (state.view === 'reader' && state.autoPlay) {
           goToScene(state.sceneIndex + 1);
         }
-      }, 1700);
+      }, 1900);
     }
   },
 });
@@ -72,6 +76,83 @@ function ensureWorld() {
   return world;
 }
 
+function playCueSfx(sfx) {
+  if (!sfx) return;
+  switch (sfx) {
+    case 'knock':
+      soundscape.playDoorKnock();
+      break;
+    case 'hammer':
+      soundscape.playHammerBuild();
+      break;
+    case 'popup':
+      soundscape.playPopUp();
+      break;
+    case 'brick_chord':
+      soundscape.playPopUp();
+      soundscape.playPropSfx('brick_house');
+      break;
+    case 'wolf_blow':
+      soundscape.playWolfBlow();
+      break;
+    case 'collapse':
+      soundscape.playHouseCollapse();
+      break;
+    case 'dizzy':
+      soundscape.playDizzyWhistle();
+      break;
+    case 'steam_pop':
+      soundscape.playSteamPop();
+      break;
+    case 'sparkle':
+      soundscape.playSparkle();
+      break;
+    default:
+      break;
+  }
+}
+
+function dispatchCue(cue, idx) {
+  if (firedCueSet.has(idx)) return;
+  firedCueSet.add(idx);
+  if (world) {
+    world.executeCue(cue);
+  }
+  playCueSfx(cue.sfx);
+}
+
+function flushRemainingCues() {
+  if (!state.story) return;
+  const sceneCfg = state.story.scenes[state.sceneIndex];
+  const cues = sceneCfg.cues || [];
+  cues.forEach((cue, idx) => dispatchCue(cue, idx));
+}
+
+function startCueSyncLoop() {
+  stopCueSyncLoop();
+  const tick = () => {
+    if (state.view !== 'reader' || !state.story) return;
+    const sceneCfg = state.story.scenes[state.sceneIndex];
+    const cues = sceneCfg.cues || [];
+    const progress = voiceManager.getProgress();
+
+    for (let i = 0; i < cues.length; i++) {
+      if (!firedCueSet.has(i) && progress >= cues[i].at) {
+        dispatchCue(cues[i], i);
+      }
+    }
+    cueSyncRaf = requestAnimationFrame(tick);
+  };
+  cueSyncRaf = requestAnimationFrame(tick);
+}
+
+function stopCueSyncLoop() {
+  if (cueSyncRaf) {
+    cancelAnimationFrame(cueSyncRaf);
+    cueSyncRaf = null;
+  }
+}
+
 const bookshelf = new BookshelfView(shelfEl, {
   getLang: () => state.lang,
   onSelectLang: (newLang) => {
@@ -89,6 +170,7 @@ const bookshelf = new BookshelfView(shelfEl, {
 const readerHUD = new ReaderHUD(hudEl, {
   onBackToShelf: () => {
     clearTimeout(autoAdvanceTimer);
+    stopCueSyncLoop();
     voiceManager.stop();
     soundscape.playPageTurn();
     soundscape.stopBgm();
@@ -102,8 +184,8 @@ const readerHUD = new ReaderHUD(hudEl, {
     if (state.lang === newLang) return;
     state.lang = newLang;
     if (state.secondaryLang === newLang) state.secondaryLang = null;
-    readerHUD.update(state);
-    playCurrentSceneNarration();
+    // Re-sync the current chapter's visual cues cleanly with the newly selected voiceover
+    goToScene(state.sceneIndex, { silentPageTurn: true });
   },
   onToggleAutoPlay: () => {
     state.autoPlay = !state.autoPlay;
@@ -120,7 +202,7 @@ const readerHUD = new ReaderHUD(hudEl, {
     voiceManager.setEnabled(state.voiceEnabled);
     readerHUD.update(state);
     if (state.voiceEnabled) {
-      playCurrentSceneNarration();
+      goToScene(state.sceneIndex, { silentPageTurn: true });
     }
   },
   onCycleBilingual: () => {
@@ -148,12 +230,12 @@ const readerHUD = new ReaderHUD(hudEl, {
     if (state.sceneIndex < state.story.scenes.length - 1) {
       goToScene(state.sceneIndex + 1);
     } else {
-      // Final page -> Read again from Chapter 1
       goToScene(0);
     }
   },
   onReplay: () => {
-    playCurrentSceneNarration();
+    // Re-stage chapter & replay voiceover + all synchronized 3D visual cues from 0%
+    goToScene(state.sceneIndex, { silentPageTurn: true });
   },
   onJumpScene: (idx) => {
     goToScene(idx);
@@ -184,6 +266,8 @@ function openStoryWithTransition(story) {
 function goToScene(index, { silentPageTurn = false } = {}) {
   if (!state.story) return;
   clearTimeout(autoAdvanceTimer);
+  firedCueSet = new Set();
+
   const clamped = Math.max(0, Math.min(state.story.scenes.length - 1, index));
   state.sceneIndex = clamped;
 
@@ -197,10 +281,11 @@ function goToScene(index, { silentPageTurn = false } = {}) {
 
   readerHUD.update(state);
   playCurrentSceneNarration();
+  startCueSyncLoop();
 }
 
 function playCurrentSceneNarration() {
-  if (!state.story || !state.voiceEnabled) return;
+  if (!state.story) return;
   const sceneCfg = state.story.scenes[state.sceneIndex];
   const fallbackText =
     (sceneCfg.narration && sceneCfg.narration[state.lang]) ||
@@ -211,6 +296,7 @@ function playCurrentSceneNarration() {
     sceneId: sceneCfg.id,
     lang: state.lang,
     fallbackText,
+    estimatedDurationSec: sceneCfg.durationSec || 18,
   });
 }
 
@@ -223,7 +309,7 @@ window.addEventListener('keydown', (e) => {
     if (state.sceneIndex > 0) goToScene(state.sceneIndex - 1);
   } else if (e.key === ' ' && e.target.tagName !== 'BUTTON') {
     e.preventDefault();
-    playCurrentSceneNarration();
+    goToScene(state.sceneIndex, { silentPageTurn: true });
   }
 });
 

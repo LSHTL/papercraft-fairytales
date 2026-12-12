@@ -102,7 +102,18 @@ export class PapercraftWorld {
     this.currentWindowGlow = 0.12;
     this.currentStarsOpacity = 0;
     this.currentWolfState = 'hidden';
+    this.wolfCueElapsed = 0;
+    this.wolfKnockPulse = 0;
+    this.wolfDizzyRing = null;
     this.currentSceneIndex = 0;
+    this.pigSpeed = 5.5;
+    this.dancingPigs = new Set();
+    this.boilingSmokeActive = false;
+    this.houseShakes = {
+      straw: { intensity: 0, remaining: 0 },
+      stick: { intensity: 0, remaining: 0 },
+      brick: { intensity: 0, remaining: 0 },
+    };
 
     this.raycaster = new THREE.Raycaster();
     this.pointerNDC = new THREE.Vector2(-99, -99);
@@ -388,6 +399,22 @@ export class PapercraftWorld {
     this.wolf = createPaperCharacter('wolf', 0);
     this.wolf.position.set(22, 0, -9);
     this.wolf.visible = false;
+
+    // Orbiting golden dizzy stars above Wolf's head (shown during Chapter 8 dizzy cue!)
+    const dizzyRing = new THREE.Group();
+    dizzyRing.position.set(0, 2.35, 0);
+    const starGeo = new THREE.OctahedronGeometry(0.14, 0);
+    const starMat = new THREE.MeshBasicMaterial({ color: '#ffe066' });
+    for (let i = 0; i < 4; i++) {
+      const s = new THREE.Mesh(starGeo, starMat);
+      const a = (i / 4) * Math.PI * 2;
+      s.position.set(Math.cos(a) * 0.65, 0, Math.sin(a) * 0.45);
+      dizzyRing.add(s);
+    }
+    dizzyRing.visible = false;
+    this.wolf.add(dizzyRing);
+    this.wolfDizzyRing = dizzyRing;
+
     this.scene.add(this.wolf);
     this._registerInteractable('wolf_actor', this.wolf, new THREE.Vector3(0, 2.5, 0));
 
@@ -520,10 +547,12 @@ export class PapercraftWorld {
       this.canvas.parentElement.style.setProperty('--sky-bottom', l.skyBottom);
     }
 
-    // Unlock pop-up zones!
+    // Unlock non-house pop-up zones! (Straw, Stick, Brick houses are controlled explicitly for audio-visual sync)
+    const controlledHouses = new Set([this.houses.straw, this.houses.stick, this.houses.brick]);
     let newlyUnlocked = false;
     const allowedZones = new Set(sceneCfg.unlockZones);
     for (const pop of this.popUps) {
+      if (controlledHouses.has(pop)) continue;
       const pu = pop.userData.popUp;
       if (allowedZones.has(pu.zone) && !pu.unlocked) {
         pu.unlocked = true;
@@ -535,23 +564,32 @@ export class PapercraftWorld {
       this.onPopUpSound();
     }
 
-    // House states (folded / up / blown)
-    const hs = sceneCfg.housesState;
-    for (const key of ['straw', 'stick', 'brick']) {
-      const h = this.houses[key];
-      if (!h) continue;
-      if (hs[key] === 'blown') {
-        h.userData.popUp.unlocked = true;
-        h.userData.targetBlown = 1;
-      } else if (hs[key] === 'up') {
-        h.userData.popUp.unlocked = true;
-        h.userData.targetBlown = 0;
-      } else {
-        h.userData.targetBlown = 0;
-      }
+    // Reset transient scene cues
+    this.pigSpeed = 4.6;
+    this.dancingPigs.clear();
+    this.boilingSmokeActive = false;
+    for (const k of ['straw', 'stick', 'brick']) {
+      this.houseShakes[k].intensity = 0;
+      this.houseShakes[k].remaining = 0;
     }
 
-    // Pig destinations along the winding road
+    // Explicitly synchronize starting house states (folded / up / blown)
+    const hs = sceneCfg.housesState;
+    for (const key of ['straw', 'stick', 'brick']) {
+      this.setHouseState(key, hs[key], { instant: true });
+    }
+
+    // Optional snap-to starting positions so characters travel naturally on-screen during the chapter
+    if (sceneCfg.startPigPositions) {
+      sceneCfg.startPigPositions.forEach((p, idx) => {
+        const pig = this.pigs[idx];
+        if (!pig) return;
+        pig.position.set(p.x, 0, p.z);
+        pig.rotation.y = p.rotY || 0;
+      });
+    }
+
+    // Initial pig targets for chapter opening
     sceneCfg.pigPositions.forEach((p, idx) => {
       const pig = this.pigs[idx];
       if (!pig) return;
@@ -559,41 +597,208 @@ export class PapercraftWorld {
       pig.userData.targetRotY = p.rotY || 0;
     });
 
-    // Wolf positioning & dramatic animation state across chapters 6-10
-    this.currentWolfState = sceneCfg.wolfState;
-    if (sceneCfg.wolfState === 'hidden') {
-      this.wolf.visible = false;
-    } else if (sceneCfg.wolfState === 'at_straw_house') {
-      this.wolf.visible = true;
-      this.wolf.position.set(13.2, 0, 2.2);
-      this.wolf.userData.targetPos.set(13.8, 0, 1.4);
-      this.wolf.rotation.y = 0.35;
-      this.spawnWindBurst(new THREE.Vector3(14.0, 1.4, 1.2), new THREE.Vector3(1.8, 0.7, -3.5), 22);
-    } else if (sceneCfg.wolfState === 'at_stick_house') {
-      this.wolf.visible = true;
-      this.wolf.position.set(26.4, 0, 2.4);
-      this.wolf.userData.targetPos.set(27.0, 0, 1.5);
-      this.wolf.rotation.y = 0.35;
-      this.spawnWindBurst(new THREE.Vector3(27.2, 1.4, 1.2), new THREE.Vector3(1.8, 0.7, -3.5), 24);
-    } else if (sceneCfg.wolfState === 'at_brick_house') {
-      this.wolf.visible = true;
-      this.wolf.position.set(39.4, 0, 2.4);
-      this.wolf.userData.targetPos.set(39.9, 0, 1.9);
-      this.wolf.rotation.y = 0.52;
-      this.spawnWindBurst(new THREE.Vector3(40.3, 1.4, 1.7), new THREE.Vector3(2.8, 0.5, -2.8), 20);
-    } else if (sceneCfg.wolfState === 'on_chimney') {
-      this.wolf.visible = true;
-      this.wolf.position.set(43.5, 4.3, -2.5);
-      this.wolf.userData.targetPos.set(43.5, 4.5, -2.5);
-      this.wolf.rotation.y = 0.0;
-      this.spawnSmokeBurst(new THREE.Vector3(43.5, 4.5, -2.5), 16, true);
-    } else if (sceneCfg.wolfState === 'fled') {
-      this.wolf.visible = false;
-    }
+    // Starting wolf staging for this chapter
+    this.applyWolfCue(sceneCfg.wolfState, true);
 
     // Update which interactable beacons glow softly in the active scene
     this.activeSceneInteractables = new Set(sceneCfg.interactables || []);
     this._refreshBeacons();
+  }
+
+  setHouseState(key, state, { instant = false } = {}) {
+    const h = this.houses[key];
+    if (!h) return;
+    const pu = h.userData.popUp;
+    if (state === 'folded') {
+      pu.unlocked = false;
+      pu.progress = 0;
+      pu.elapsed = 0;
+      h.rotation.x = -Math.PI / 2;
+      h.scale.setScalar(0.01);
+      h.userData.blownAmount = 0;
+      h.userData.targetBlown = 0;
+    } else if (state === 'up') {
+      if (!pu.unlocked) {
+        pu.unlocked = true;
+        pu.delay = 0;
+        pu.elapsed = instant ? 1.0 : 0;
+        pu.progress = instant ? 1.0 : 0;
+        if (instant) {
+          h.rotation.x = 0;
+          h.scale.setScalar(1);
+        }
+      }
+      h.userData.targetBlown = 0;
+      if (instant) h.userData.blownAmount = 0;
+    } else if (state === 'blown') {
+      pu.unlocked = true;
+      pu.progress = 1;
+      h.rotation.x = 0;
+      h.scale.setScalar(1);
+      h.userData.targetBlown = 1;
+      if (instant) h.userData.blownAmount = 1;
+    }
+  }
+
+  applyWolfCue(wolfState, isSceneStart = false) {
+    this.currentWolfState = wolfState;
+    this.wolfCueElapsed = 0;
+    if (this.wolfDizzyRing) {
+      this.wolfDizzyRing.visible = wolfState === 'dizzy';
+    }
+
+    if (wolfState === 'hidden' || wolfState === 'fled') {
+      this.wolf.visible = false;
+      return;
+    }
+
+    this.wolf.visible = true;
+    this.wolf.userData.body.rotation.y = 0;
+    this.wolf.userData.body.scale.set(1, 1, 1);
+
+    if (wolfState === 'approaching_straw') {
+      this.wolf.position.set(9.8, 0, -4.4);
+      this.wolf.userData.targetPos.set(11.8, 0, -0.8);
+      this.wolf.rotation.y = 0.4;
+    } else if (wolfState === 'at_straw') {
+      this.wolf.userData.targetPos.set(13.8, 0, 1.5);
+      this.wolf.rotation.y = 0.35;
+      this.wolfKnockPulse = 1.0;
+    } else if (wolfState === 'blowing_straw') {
+      this.wolf.userData.targetPos.set(13.8, 0, 1.5);
+      this.wolf.rotation.y = 0.35;
+      this.spawnWindBurst(new THREE.Vector3(14.1, 1.4, 1.2), new THREE.Vector3(1.8, 0.7, -3.6), 24);
+    } else if (wolfState === 'approaching_stick') {
+      this.wolf.position.set(21.6, 0, 1.5);
+      this.wolf.userData.targetPos.set(24.4, 0, 1.3);
+      this.wolf.rotation.y = 0.3;
+    } else if (wolfState === 'at_stick') {
+      this.wolf.userData.targetPos.set(26.8, 0, 1.5);
+      this.wolf.rotation.y = 0.35;
+      this.wolfKnockPulse = 1.0;
+    } else if (wolfState === 'blowing_stick') {
+      this.wolf.userData.targetPos.set(26.8, 0, 1.5);
+      this.wolf.rotation.y = 0.35;
+      this.spawnWindBurst(new THREE.Vector3(27.2, 1.4, 1.2), new THREE.Vector3(1.8, 0.7, -3.8), 26);
+    } else if (wolfState === 'approaching_brick') {
+      this.wolf.position.set(35.0, 0, 1.8);
+      this.wolf.userData.targetPos.set(37.6, 0, 1.9);
+      this.wolf.rotation.y = 0.45;
+    } else if (wolfState === 'at_brick') {
+      if (isSceneStart) {
+        this.wolf.position.set(39.6, 0, 1.9);
+      }
+      this.wolf.userData.targetPos.set(39.6, 0, 1.9);
+      this.wolf.rotation.y = 0.52;
+      if (!isSceneStart) this.wolfKnockPulse = 1.0;
+    } else if (wolfState === 'blowing_brick') {
+      this.wolf.userData.targetPos.set(39.6, 0, 1.9);
+      this.wolf.rotation.y = 0.52;
+      this.spawnWindBurst(new THREE.Vector3(40.1, 1.4, 1.7), new THREE.Vector3(2.8, 0.5, -3.2), 26);
+    } else if (wolfState === 'dizzy') {
+      this.wolf.userData.targetPos.set(39.3, 0, 2.2);
+      this.wolf.rotation.y = 0.3;
+    } else if (wolfState === 'climbing_chimney') {
+      this.wolf.userData.targetPos.set(43.5, 4.35, -2.5);
+      this.wolf.rotation.y = 0.0;
+    } else if (wolfState === 'steam_blast') {
+      this.wolf.position.set(43.5, 4.2, -2.5);
+      this.wolf.userData.targetPos.set(43.5, 8.6, -2.5);
+      this.spawnSmokeBurst(new THREE.Vector3(43.5, 4.4, -2.5), 22, true);
+      this.spawnSparkleBurst(new THREE.Vector3(43.5, 4.9, -2.5), 14);
+    } else if (wolfState === 'fleeing_forest') {
+      this.wolf.userData.targetPos.set(57.5, 0.2, -11.5);
+      this.wolf.rotation.y = -0.8;
+    }
+    this._refreshBeacons();
+  }
+
+  // Execute a narration-synced audio-visual cue at its exact moment in the story!
+  executeCue(cue) {
+    if (!cue) return;
+
+    if (typeof cue.windowGlow === 'number') {
+      this.lightTarget.windowGlow = cue.windowGlow;
+    }
+
+    if (cue.dancePigs) {
+      cue.dancePigs.forEach((idx) => this.dancingPigs.add(idx));
+    }
+
+    if (cue.shakeHouse) {
+      const sh = this.houseShakes[cue.shakeHouse.key];
+      if (sh) {
+        sh.intensity = cue.shakeHouse.intensity;
+        sh.remaining = cue.shakeHouse.duration;
+      }
+    }
+
+    if (cue.type === 'highlight_pig') {
+      const pig = this.pigs[cue.pigIndex];
+      if (pig) {
+        pig.userData.bounceBoost = 1.0;
+        this.spawnSparkleBurst(pig.position.clone().add(new THREE.Vector3(0, 1.4, 0)), 12);
+      }
+      if (cue.burstAt) {
+        const origin = new THREE.Vector3(...cue.burstAt);
+        if (cue.burstKind === 'straw') {
+          this.spawnWindBurst(origin, new THREE.Vector3(0.4, 1.8, 0.2), 14);
+        } else {
+          this.spawnSparkleBurst(origin, 14);
+        }
+      }
+    } else if (cue.type === 'move_pigs') {
+      if (cue.speed) this.pigSpeed = cue.speed;
+      if (cue.positions) {
+        cue.positions.forEach((p, idx) => {
+          const pig = this.pigs[idx];
+          if (!pig) return;
+          pig.userData.targetPos.set(p.x, 0, p.z);
+          pig.userData.targetRotY = p.rotY || 0;
+        });
+      }
+    } else if (cue.type === 'build_house') {
+      this.setHouseState(cue.house, 'up', { instant: false });
+      const h = this.houses[cue.house];
+      if (h) {
+        const p = h.position.clone().add(new THREE.Vector3(0, 1.6, 0.4));
+        if (cue.house === 'straw') {
+          this.spawnWindBurst(p, new THREE.Vector3(0, 2.0, 0), 18);
+        } else {
+          this.spawnSparkleBurst(p, 18);
+        }
+      }
+    } else if (cue.type === 'collapse_house') {
+      this.setHouseState(cue.house, 'blown', { instant: false });
+      const h = this.houses[cue.house];
+      if (h) {
+        const p = h.position.clone().add(new THREE.Vector3(0, 1.5, 0));
+        this.spawnWindBurst(p, new THREE.Vector3(2.4, 2.4, -1.8), 32);
+      }
+    } else if (cue.type === 'wolf_cue') {
+      this.applyWolfCue(cue.state, false);
+    } else if (cue.type === 'warm_smoke') {
+      if (cue.target === 'farmhouse') {
+        this.spawnSmokeBurst(new THREE.Vector3(-0.85, 4.0, -3.75), 7, false);
+      } else if (cue.target === 'brick_boiling') {
+        this.boilingSmokeActive = true;
+        this.spawnSmokeBurst(new THREE.Vector3(43.5, 4.4, -2.5), 10, true);
+      } else {
+        this.spawnSmokeBurst(new THREE.Vector3(43.5, 4.4, -2.5), 8, false);
+      }
+    } else if (cue.type === 'celebrate_pigs') {
+      this.pigs.forEach((pig) => {
+        pig.userData.bounceBoost = 1.0;
+      });
+      this.spawnSparkleBurst(new THREE.Vector3(42.5, 2.4, 2.2), 18);
+    } else if (cue.type === 'starlight_shower') {
+      for (let i = 0; i < 3; i++) {
+        this.spawnSparkleBurst(
+          new THREE.Vector3(40.2 + i * 2.4, 5.2 + (i % 2) * 0.8, -1.0 + i * 0.5),
+          12
+        );
+      }
+    }
   }
 
   _refreshBeacons() {
@@ -849,7 +1054,7 @@ export class PapercraftWorld {
       }
     }
 
-    // 2. Houses blow-down card-folding & glowing night windows
+    // 2. Houses blow-down card-folding, dramatic wind shake & glowing night windows
     this.currentWindowGlow = THREE.MathUtils.lerp(
       this.currentWindowGlow,
       this.lightTarget.windowGlow,
@@ -859,10 +1064,21 @@ export class PapercraftWorld {
       h.userData.blownAmount = THREE.MathUtils.lerp(
         h.userData.blownAmount,
         h.userData.targetBlown,
-        dt * 3.2
+        dt * 4.4
       );
       const b = h.userData.blownAmount;
       const parts = h.userData.houseParts;
+
+      // Dramatic wind-rattle shake right before collapse (or tiny rock-solid tremor on brick house)
+      const sh = this.houseShakes[key];
+      if (sh && sh.remaining > 0) {
+        sh.remaining = Math.max(0, sh.remaining - dt);
+        const amp = sh.intensity * Math.min(1, sh.remaining * 2.2);
+        h.rotation.z = Math.sin(this.elapsed * 42) * amp;
+      } else {
+        h.rotation.z = THREE.MathUtils.lerp(h.rotation.z, 0, dt * 10);
+      }
+
       if (parts) {
         parts.frontPivot.rotation.x = b * 1.48;
         parts.backPivot.rotation.x = -b * 1.48;
@@ -883,36 +1099,34 @@ export class PapercraftWorld {
       }
     }
 
-    // 3. Little Pigs hopping joyfully along the winding path!
+    // 3. Little Pigs walking, sprinting from wolf, or dancing joyfully!
     this.pigs.forEach((pig, idx) => {
       const target = pig.userData.targetPos;
       const dist = pig.position.distanceTo(target);
       if (dist > 0.08) {
-        const moveStep = Math.min(dist, dt * 6.5);
+        const moveStep = Math.min(dist, dt * this.pigSpeed);
         const dir = target.clone().sub(pig.position).normalize();
         pig.position.addScaledVector(dir, moveStep);
-        // Keep following the winding road contour while traveling
         const roadZ = getRoadZ(pig.position.x);
         if (dist > 2.2) {
           pig.position.z = THREE.MathUtils.lerp(pig.position.z, roadZ + (idx - 1) * 0.55, dt * 4.0);
         }
-        // Hopping walk bounce!
-        pig.userData.hopPhase += dt * 12;
-        pig.userData.body.position.y = Math.abs(Math.sin(pig.userData.hopPhase)) * 0.42;
-        pig.userData.body.rotation.z = Math.sin(pig.userData.hopPhase) * 0.1;
+        const hopFreq = this.pigSpeed > 7 ? 18 : 11;
+        pig.userData.hopPhase += dt * hopFreq;
+        pig.userData.body.position.y = Math.abs(Math.sin(pig.userData.hopPhase)) * 0.44;
+        pig.userData.body.rotation.z = Math.sin(pig.userData.hopPhase) * 0.12;
       } else {
-        // Gentle idle breathing / celebration dance in final Starry Reunion chapter
-        const isFinale = this.currentSceneIndex === 9;
-        const dance = isFinale ? 1.8 : 0.4;
-        pig.userData.hopPhase += dt * (isFinale ? 7.0 : 2.6);
-        pig.userData.body.position.y = Math.abs(Math.sin(pig.userData.hopPhase)) * 0.14 * dance;
-        pig.userData.body.rotation.z = Math.sin(pig.userData.hopPhase) * 0.05 * dance;
+        const isDancing = this.dancingPigs.has(idx);
+        const dance = isDancing ? 1.85 : 0.35;
+        pig.userData.hopPhase += dt * (isDancing ? 7.2 : 2.5);
+        pig.userData.body.position.y = Math.abs(Math.sin(pig.userData.hopPhase)) * 0.16 * dance;
+        pig.userData.body.rotation.z = Math.sin(pig.userData.hopPhase) * 0.06 * dance;
       }
 
       if (pig.userData.bounceBoost > 0) {
-        pig.userData.bounceBoost = Math.max(0, pig.userData.bounceBoost - dt * 2.8);
-        pig.userData.body.position.y += Math.sin(pig.userData.bounceBoost * Math.PI) * 0.85;
-        pig.userData.body.rotation.y = Math.sin(pig.userData.bounceBoost * Math.PI * 2) * 0.6;
+        pig.userData.bounceBoost = Math.max(0, pig.userData.bounceBoost - dt * 2.4);
+        pig.userData.body.position.y += Math.sin(pig.userData.bounceBoost * Math.PI) * 0.9;
+        pig.userData.body.rotation.y = Math.sin(pig.userData.bounceBoost * Math.PI * 2) * 0.65;
       } else {
         pig.userData.body.rotation.y = THREE.MathUtils.lerp(pig.userData.body.rotation.y, 0, dt * 6);
       }
@@ -920,46 +1134,91 @@ export class PapercraftWorld {
       pig.rotation.y = THREE.MathUtils.lerp(pig.rotation.y, pig.userData.targetRotY, dt * 4);
     });
 
-    // 4. Big Bad Wolf animation (huffing & puffing / chimney steam bounce!)
+    // 4. Big Bad Wolf full audio-synced choreography!
     if (this.wolf && this.wolf.visible) {
-      if (this.currentWolfState === 'on_chimney') {
-        const bounce = Math.abs(Math.sin(this.elapsed * 3.4));
-        this.wolf.position.x = THREE.MathUtils.lerp(this.wolf.position.x, 43.5, dt * 4);
-        this.wolf.position.z = THREE.MathUtils.lerp(this.wolf.position.z, -2.5, dt * 4);
-        this.wolf.position.y = 4.2 + bounce * 2.1;
-        this.wolf.userData.body.rotation.z = Math.sin(this.elapsed * 9.0) * 0.24;
-        this.wolf.userData.body.scale.set(1, 1, 1);
+      this.wolfCueElapsed += dt;
+      const ws = this.currentWolfState;
 
+      if (ws === 'climbing_chimney') {
+        // Smooth curved climb up the brick cottage roof onto the chimney
+        this.wolf.position.x = THREE.MathUtils.lerp(this.wolf.position.x, 43.5, dt * 2.2);
+        this.wolf.position.z = THREE.MathUtils.lerp(this.wolf.position.z, -2.5, dt * 2.2);
+        this.wolf.position.y = THREE.MathUtils.lerp(this.wolf.position.y, 4.35, dt * 2.4);
+        this.wolf.userData.body.rotation.z = Math.sin(this.elapsed * 9) * 0.12;
+        this.wolf.userData.body.scale.set(1, 1, 1);
+      } else if (ws === 'steam_blast') {
+        // Comedic steam-blast launch high into the sky, spinning wildly!
+        const arcY = 4.35 + Math.sin(Math.min(1, this.wolfCueElapsed * 1.15) * Math.PI * 0.72) * 4.8;
+        this.wolf.position.y = THREE.MathUtils.lerp(this.wolf.position.y, arcY, dt * 9);
+        this.wolf.userData.body.rotation.z = Math.sin(this.elapsed * 18) * 0.42;
+        this.wolf.userData.body.rotation.y += dt * 10;
         this.windTimer += dt;
-        if (this.windTimer > 0.75) {
+        if (this.windTimer > 0.25) {
           this.windTimer = 0;
           this.spawnSmokeBurst(new THREE.Vector3(43.5, 4.4, -2.5), 4, true);
         }
-      } else {
-        this.wolf.position.lerp(this.wolf.userData.targetPos, dt * 2.8);
-        const puff = Math.sin(this.elapsed * 4.5);
-        const scalePulse = 1 + Math.max(0, puff) * 0.11;
-        this.wolf.userData.body.scale.set(scalePulse, 1 / Math.sqrt(scalePulse), 1);
-        this.wolf.userData.body.rotation.z = Math.sin(this.elapsed * 3.8) * 0.08;
-
-        this.windTimer += dt;
-        if (this.windTimer > 2.6) {
-          this.windTimer = 0;
-          const o = this.wolf.position.clone().add(new THREE.Vector3(0, 1.3, 0));
-          const d = new THREE.Vector3(2.2, 0.55, -3.2);
-          this.spawnWindBurst(o, d, 10);
+      } else if (ws === 'fleeing_forest') {
+        // Arc down & sprint off into the distant dark woods, then vanish!
+        this.wolf.position.x = THREE.MathUtils.lerp(this.wolf.position.x, 58.0, dt * 2.4);
+        this.wolf.position.z = THREE.MathUtils.lerp(this.wolf.position.z, -12.0, dt * 2.4);
+        this.wolf.position.y = THREE.MathUtils.lerp(
+          this.wolf.position.y,
+          Math.abs(Math.sin(this.elapsed * 16)) * 0.85,
+          dt * 6
+        );
+        this.wolf.userData.body.rotation.z = -0.3;
+        this.wolf.userData.body.rotation.y = THREE.MathUtils.lerp(this.wolf.userData.body.rotation.y, 0, dt * 6);
+        if (this.wolf.position.x > 55.5) {
+          this.wolf.visible = false;
         }
+      } else if (ws === 'dizzy') {
+        // Dizzy sway with spinning golden stars orbiting his head!
+        this.wolf.position.lerp(this.wolf.userData.targetPos, dt * 3);
+        this.wolf.userData.body.rotation.z = Math.sin(this.elapsed * 5.2) * 0.24;
+        this.wolf.userData.body.scale.set(1, 1, 1);
+        if (this.wolfDizzyRing) {
+          this.wolfDizzyRing.visible = true;
+          this.wolfDizzyRing.rotation.y += dt * 4.5;
+        }
+      } else if (ws === 'blowing_straw' || ws === 'blowing_stick' || ws === 'blowing_brick') {
+        // Intense huffing & puffing toward the house!
+        this.wolf.position.lerp(this.wolf.userData.targetPos, dt * 4);
+        const puff = Math.sin(this.elapsed * 8.5);
+        const scalePulse = 1 + Math.max(0, puff) * 0.22;
+        this.wolf.userData.body.scale.set(scalePulse, 1 / Math.sqrt(scalePulse), 1);
+        this.wolf.userData.body.rotation.z = -0.14 + puff * 0.08;
+        this.windTimer += dt;
+        if (this.windTimer > 0.45) {
+          this.windTimer = 0;
+          const o = this.wolf.position.clone().add(new THREE.Vector3(0.3, 1.35, -0.2));
+          const d = new THREE.Vector3(2.2, 0.6, -3.5);
+          this.spawnWindBurst(o, d, 9);
+        }
+      } else {
+        // Approaching or knocking at the door
+        this.wolf.position.lerp(this.wolf.userData.targetPos, dt * 2.4);
+        let knockTilt = 0;
+        if (this.wolfKnockPulse > 0) {
+          this.wolfKnockPulse = Math.max(0, this.wolfKnockPulse - dt * 1.4);
+          knockTilt = Math.sin(this.wolfKnockPulse * Math.PI * 6) * 0.16;
+        }
+        this.wolf.userData.body.scale.set(1, 1, 1);
+        this.wolf.userData.body.rotation.z = Math.sin(this.elapsed * 3.2) * 0.05 + knockTilt;
       }
     }
 
-    // 5. Ambient cozy chimney smoke
+    // 5. Ambient cozy chimney smoke (only once the brick house is actually built!)
     this.smokeTimer += dt;
-    if (this.smokeTimer > 0.85) {
+    if (this.smokeTimer > (this.boilingSmokeActive ? 0.35 : 0.9)) {
       this.smokeTimer = 0;
       if (this.currentSceneIndex <= 1) {
         this.spawnSmokeBurst(new THREE.Vector3(-0.85, 4.0, -3.75), 1, false);
-      } else if (this.currentSceneIndex >= 4) {
-        this.spawnSmokeBurst(new THREE.Vector3(43.5, 4.4, -2.5), 1, this.currentSceneIndex === 8);
+      } else if (this.houses.brick && this.houses.brick.userData.popUp.unlocked) {
+        this.spawnSmokeBurst(
+          new THREE.Vector3(43.5, 4.4, -2.5),
+          this.boilingSmokeActive ? 2 : 1,
+          this.boilingSmokeActive
+        );
       }
     }
 
