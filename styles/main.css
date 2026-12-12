@@ -750,12 +750,15 @@ body {
 
 .folio-text-wrap {
   margin: 4px 0 12px;
+  max-height: 22vh;
+  overflow-y: auto;
+  padding-right: 4px;
 }
 
 .subtitle-primary {
   font-family: var(--font-serif);
-  font-size: clamp(15px, 1.85vw, 18.5px);
-  line-height: 1.65;
+  font-size: clamp(14.5px, 1.65vw, 17.5px);
+  line-height: 1.68;
   color: var(--ink-dark);
   font-weight: 500;
 }

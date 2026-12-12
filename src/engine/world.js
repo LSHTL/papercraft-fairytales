@@ -559,24 +559,34 @@ export class PapercraftWorld {
       pig.userData.targetRotY = p.rotY || 0;
     });
 
-    // Wolf positioning & dramatic animation state
+    // Wolf positioning & dramatic animation state across chapters 6-10
     this.currentWolfState = sceneCfg.wolfState;
     if (sceneCfg.wolfState === 'hidden') {
       this.wolf.visible = false;
-    } else if (sceneCfg.wolfState === 'blowing_houses') {
+    } else if (sceneCfg.wolfState === 'at_straw_house') {
       this.wolf.visible = true;
-      this.wolf.position.set(21.5, 0, 2.8);
-      this.wolf.userData.targetPos.set(21.5, 0, 2.2);
-      this.wolf.rotation.y = 0.25;
-      this.spawnWindBurst(new THREE.Vector3(21.5, 1.4, 2.0), new THREE.Vector3(-4.5, 0.8, -3.5));
-      this.spawnWindBurst(new THREE.Vector3(21.5, 1.4, 2.0), new THREE.Vector3(5.0, 0.8, -3.5));
+      this.wolf.position.set(13.2, 0, 2.2);
+      this.wolf.userData.targetPos.set(13.8, 0, 1.4);
+      this.wolf.rotation.y = 0.35;
+      this.spawnWindBurst(new THREE.Vector3(14.0, 1.4, 1.2), new THREE.Vector3(1.8, 0.7, -3.5), 22);
+    } else if (sceneCfg.wolfState === 'at_stick_house') {
+      this.wolf.visible = true;
+      this.wolf.position.set(26.4, 0, 2.4);
+      this.wolf.userData.targetPos.set(27.0, 0, 1.5);
+      this.wolf.rotation.y = 0.35;
+      this.spawnWindBurst(new THREE.Vector3(27.2, 1.4, 1.2), new THREE.Vector3(1.8, 0.7, -3.5), 24);
     } else if (sceneCfg.wolfState === 'at_brick_house') {
       this.wolf.visible = true;
-      this.wolf.position.set(39.4, 0, 2.5);
-      this.wolf.userData.targetPos.set(39.8, 0, 2.1);
-      this.wolf.rotation.y = 0.5;
-      this.spawnWindBurst(new THREE.Vector3(40.2, 1.4, 1.8), new THREE.Vector3(2.8, 0.5, -2.8));
-      this.spawnSmokeBurst(new THREE.Vector3(43.5, 4.5, -2.5), 14, true);
+      this.wolf.position.set(39.4, 0, 2.4);
+      this.wolf.userData.targetPos.set(39.9, 0, 1.9);
+      this.wolf.rotation.y = 0.52;
+      this.spawnWindBurst(new THREE.Vector3(40.3, 1.4, 1.7), new THREE.Vector3(2.8, 0.5, -2.8), 20);
+    } else if (sceneCfg.wolfState === 'on_chimney') {
+      this.wolf.visible = true;
+      this.wolf.position.set(43.5, 4.3, -2.5);
+      this.wolf.userData.targetPos.set(43.5, 4.5, -2.5);
+      this.wolf.rotation.y = 0.0;
+      this.spawnSmokeBurst(new THREE.Vector3(43.5, 4.5, -2.5), 16, true);
     } else if (sceneCfg.wolfState === 'fled') {
       this.wolf.visible = false;
     }
@@ -891,9 +901,10 @@ export class PapercraftWorld {
         pig.userData.body.position.y = Math.abs(Math.sin(pig.userData.hopPhase)) * 0.42;
         pig.userData.body.rotation.z = Math.sin(pig.userData.hopPhase) * 0.1;
       } else {
-        // Gentle idle breathing / celebration dance in Scene 7
-        const dance = this.currentSceneIndex === 6 ? 1.8 : 0.4;
-        pig.userData.hopPhase += dt * (this.currentSceneIndex === 6 ? 7.0 : 2.6);
+        // Gentle idle breathing / celebration dance in final Starry Reunion chapter
+        const isFinale = this.currentSceneIndex === 9;
+        const dance = isFinale ? 1.8 : 0.4;
+        pig.userData.hopPhase += dt * (isFinale ? 7.0 : 2.6);
         pig.userData.body.position.y = Math.abs(Math.sin(pig.userData.hopPhase)) * 0.14 * dance;
         pig.userData.body.rotation.z = Math.sin(pig.userData.hopPhase) * 0.05 * dance;
       }
@@ -909,23 +920,35 @@ export class PapercraftWorld {
       pig.rotation.y = THREE.MathUtils.lerp(pig.rotation.y, pig.userData.targetRotY, dt * 4);
     });
 
-    // 4. Big Bad Wolf animation (huffing & puffing / dizzy wobble)
+    // 4. Big Bad Wolf animation (huffing & puffing / chimney steam bounce!)
     if (this.wolf && this.wolf.visible) {
-      this.wolf.position.lerp(this.wolf.userData.targetPos, dt * 2.8);
-      const puff = Math.sin(this.elapsed * 4.5);
-      const scalePulse = 1 + Math.max(0, puff) * 0.11;
-      this.wolf.userData.body.scale.set(scalePulse, 1 / Math.sqrt(scalePulse), 1);
-      this.wolf.userData.body.rotation.z = Math.sin(this.elapsed * 3.8) * 0.08;
+      if (this.currentWolfState === 'on_chimney') {
+        const bounce = Math.abs(Math.sin(this.elapsed * 3.4));
+        this.wolf.position.x = THREE.MathUtils.lerp(this.wolf.position.x, 43.5, dt * 4);
+        this.wolf.position.z = THREE.MathUtils.lerp(this.wolf.position.z, -2.5, dt * 4);
+        this.wolf.position.y = 4.2 + bounce * 2.1;
+        this.wolf.userData.body.rotation.z = Math.sin(this.elapsed * 9.0) * 0.24;
+        this.wolf.userData.body.scale.set(1, 1, 1);
 
-      this.windTimer += dt;
-      if (this.windTimer > 2.8) {
-        this.windTimer = 0;
-        const o = this.wolf.position.clone().add(new THREE.Vector3(0, 1.3, 0));
-        const d =
-          this.currentWolfState === 'at_brick_house'
-            ? new THREE.Vector3(2.8, 0.5, -2.8)
-            : new THREE.Vector3(-3.5, 0.6, -2.5);
-        this.spawnWindBurst(o, d, 8);
+        this.windTimer += dt;
+        if (this.windTimer > 0.75) {
+          this.windTimer = 0;
+          this.spawnSmokeBurst(new THREE.Vector3(43.5, 4.4, -2.5), 4, true);
+        }
+      } else {
+        this.wolf.position.lerp(this.wolf.userData.targetPos, dt * 2.8);
+        const puff = Math.sin(this.elapsed * 4.5);
+        const scalePulse = 1 + Math.max(0, puff) * 0.11;
+        this.wolf.userData.body.scale.set(scalePulse, 1 / Math.sqrt(scalePulse), 1);
+        this.wolf.userData.body.rotation.z = Math.sin(this.elapsed * 3.8) * 0.08;
+
+        this.windTimer += dt;
+        if (this.windTimer > 2.6) {
+          this.windTimer = 0;
+          const o = this.wolf.position.clone().add(new THREE.Vector3(0, 1.3, 0));
+          const d = new THREE.Vector3(2.2, 0.55, -3.2);
+          this.spawnWindBurst(o, d, 10);
+        }
       }
     }
 
@@ -933,10 +956,10 @@ export class PapercraftWorld {
     this.smokeTimer += dt;
     if (this.smokeTimer > 0.85) {
       this.smokeTimer = 0;
-      if (this.currentSceneIndex === 0) {
+      if (this.currentSceneIndex <= 1) {
         this.spawnSmokeBurst(new THREE.Vector3(-0.85, 4.0, -3.75), 1, false);
-      } else if (this.currentSceneIndex >= 3) {
-        this.spawnSmokeBurst(new THREE.Vector3(43.5, 4.4, -2.5), 1, this.currentSceneIndex === 5);
+      } else if (this.currentSceneIndex >= 4) {
+        this.spawnSmokeBurst(new THREE.Vector3(43.5, 4.4, -2.5), 1, this.currentSceneIndex === 8);
       }
     }
 

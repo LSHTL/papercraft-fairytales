@@ -68,7 +68,7 @@ export const STORY_REGISTRY = [
 export const UI_STRINGS = {
   yue: {
     siteTitle: '紙雕童話書房',
-    siteSubtitle: '暖燈下嘅 3D 立體手繪童話世界',
+    siteSubtitle: '暖燈下的 3D 立體手繪童話世界',
     shelfHint: '點選一本立體繪本，翻開紙雕童話之旅',
     readNow: '翻開故事',
     comingSoon: '即將推出',
@@ -83,7 +83,7 @@ export const UI_STRINGS = {
     bilingualOff: '單語字幕',
     bilingualEn: '雙語：+EN',
     bilingualCmn: '雙語：+普',
-    bilingualYue: '雙語：+粵',
+    bilingualYue: '雙語：+繁',
     bgmOn: '配樂開',
     bgmOff: '配樂關',
     voiceOn: '配音開',
@@ -91,7 +91,7 @@ export const UI_STRINGS = {
     dragHint: '輕拖畫面可微調 3D 紙雕視角・點擊發光物件發現驚喜',
     discoveries: '小驚喜',
     close: '知道了',
-    storyFinished: '故事講完啦・再聽一次',
+    storyFinished: '全篇完結・再聽一次',
   },
   cmn: {
     siteTitle: '纸雕童话书房',

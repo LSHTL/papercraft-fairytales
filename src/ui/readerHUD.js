@@ -2,63 +2,63 @@ import { UI_STRINGS } from '../stories/registry.js';
 
 const PROP_REACTIONS = {
   mom_house: {
-    yue: '媽媽嘅農舍煙囪冒出暖暖白煙！',
-    cmn: '妈妈的农舍烟囱冒出暖暖白烟！',
+    yue: '媽媽的農舍煙囪冒出陣陣溫暖白煙！',
+    cmn: '妈妈的农舍烟囱冒出阵阵温暖白烟！',
     en: 'Warm smoke puffs softly from Mother Pig’s farmhouse!',
   },
   sheep_1: {
-    yue: '咩咩～小羊開心地跳起舞嚟！',
-    cmn: '咩咩～小羊开心地跳起舞来！',
+    yue: '咩咩～小羊開心地在草地上跳起來了！',
+    cmn: '咩咩～小羊开心地在草地上跳起来了！',
     en: 'Baa~ The fluffy paper sheep hops happily!',
   },
   sheep_2: {
-    yue: '另一隻小羊搖搖毛茸茸嘅尾巴！',
-    cmn: '另一只小羊摇摇毛茸茸的尾巴！',
+    yue: '另一隻小羊輕輕搖動毛茸茸的尾巴！',
+    cmn: '另一只小羊轻轻摇动毛茸茸的尾巴！',
     en: 'The little grazing sheep wags its woolly tail!',
   },
   signpost_start: {
-    yue: '木牌指住前方嘅冒險小路！',
-    cmn: '木牌指着前方的冒险小路！',
+    yue: '木牌指向前方的田園冒險小路！',
+    cmn: '木牌指向前方的田园冒险小路！',
     en: 'The wooden signpost points down the countryside lane!',
   },
   wood_bridge: {
-    yue: '咚咚咚！木橋嘅木板發出清脆木頭聲！',
-    cmn: '咚咚咚！木桥的木板发出清脆木头声！',
+    yue: '咚咚咚！拱形木橋發出清脆的木板聲！',
+    cmn: '咚咚咚！拱形木桥发出清脆的木板声！',
     en: 'Clack-clack! The arched wooden bridge creaks warmly!',
   },
   straw_house: {
-    yue: '沙沙沙～金黃稻草屋散發住麥田香氣！',
-    cmn: '沙沙沙～金黄稻草屋散发着麦田香气！',
+    yue: '沙沙沙～金黃稻草屋散發出麥田香氣！',
+    cmn: '沙沙沙～金黄稻草屋散发出麦田香气！',
     en: 'Rustle~ The golden straw cottage smells of sunny wheat!',
   },
   hay_bale: {
-    yue: '軟綿綿嘅大草堆飛出幾條金稻草！',
-    cmn: '软绵绵的大草堆飞出几根金稻草！',
+    yue: '柔軟的稻草堆飛起幾根金黃稻草！',
+    cmn: '柔软的稻草堆飞起几根金黄稻草！',
     en: 'Golden strands flutter out of the cozy hay bale!',
   },
   stick_house: {
-    yue: '叮叮噹噹！二哥嘅小木屋好有松木香！',
-    cmn: '叮叮当当！二哥的小木屋满是松木香！',
+    yue: '叮叮噹噹！二哥的小木屋飄著清新的松木香！',
+    cmn: '叮叮当当！二哥的小木屋飘着清新的松木香！',
     en: 'Tap-tap! The wooden stick cabin smells of fresh pine!',
   },
   mushroom_patch: {
-    yue: '紅白波點蘑菇一彈一彈，好可愛呀！',
-    cmn: '红白波点蘑菇一弹一弹，真可爱！',
+    yue: '紅白斑點蘑菇一彈一彈，可愛極了！',
+    cmn: '红白斑点蘑菇一弹一弹，可爱极了！',
     en: 'The spotted red toadstools bounce merrily!',
   },
   log_pile: {
-    yue: '整齊疊好嘅圓木頭發出清脆敲擊聲！',
-    cmn: '整齐叠好的圆木头发出清脆敲击声！',
+    yue: '整齊堆疊的松木發出清脆的敲擊聲！',
+    cmn: '整齐堆叠的松木发出清脆的敲击声！',
     en: 'The stacked pine logs clink with a hollow wood knock!',
   },
   brick_house: {
-    yue: '叩叩叩！紅磚屋真係實淨又暖笠笠！',
-    cmn: '叩叩叩！红砖屋真是结实又暖烘烘！',
+    yue: '叩叩叩！紅磚屋結實厚重又溫暖！',
+    cmn: '叩叩叩！红砖屋结实厚重又温暖！',
     en: 'Knock-knock! The red brick cottage stands rock solid!',
   },
   brick_pile: {
-    yue: '三弟砌剩嘅紅磚塊疊得好工整！',
-    cmn: '三弟砌剩的红砖块叠得真工整！',
+    yue: '三弟砌剩下的紅磚塊疊得整整齊齊！',
+    cmn: '三弟砌剩下的红砖块叠得整整齐齐！',
     en: 'Extra red bricks are stacked neat and tidy!',
   },
   flower_garden: {
@@ -67,23 +67,23 @@ const PROP_REACTIONS = {
     en: 'Garden blossoms shimmer with golden pollen!',
   },
   wolf_actor: {
-    yue: '哈啾！大灰狼吹氣吹到自己打乞嗤！',
-    cmn: '阿嚏！大灰狼吹气吹得自己打喷嚏！',
+    yue: '阿嚏！大灰狼吹氣吹得自己打起噴嚏！',
+    cmn: '阿嚏！大灰狼吹气吹得自己打起喷嚏！',
     en: 'Achoo! The clumsy wolf puffed so hard he sneezed!',
   },
   brick_chimney: {
-    yue: '噗噗噗～壁爐熱湯冒出香甜暖煙！',
-    cmn: '噗噗噗～壁炉热汤冒出香甜暖烟！',
-    en: 'Puff-puff! Sweet steam rises from the simmering fireplace pot!',
+    yue: '噗噗噗～壁爐滾水冒出滾滾熱蒸汽！',
+    cmn: '噗噗噗～壁炉滚水冒出滚滚热蒸汽！',
+    en: 'Puff-puff! Hot steam rises from the simmering fireplace pot!',
   },
   moon_lantern: {
-    yue: '彎彎紙月亮亮起溫柔星光，晚安！',
-    cmn: '弯弯纸月亮亮起温柔星光，晚安！',
+    yue: '彎彎紙月亮灑下溫柔星光，晚安！',
+    cmn: '弯弯纸月亮洒下温柔星光，晚安！',
     en: 'The paper crescent moon shimmers softly. Goodnight!',
   },
   pig: {
-    yue: '小豬開心地轉咗個圈圈！',
-    cmn: '小猪开心地转了个圈圈！',
+    yue: '小豬開心地原地轉了一個圈！',
+    cmn: '小猪开心地原地转了一个圈！',
     en: 'The little pig does a joyful spin!',
   },
 };
@@ -227,7 +227,8 @@ export class ReaderHUD {
     });
 
     this.els.storyTitle.textContent = story.title[lang];
-    this.els.chapterLabel.textContent = scene.chapterLabel[lang];
+    const stagePrefix = scene.stage && scene.stage[lang] ? `${scene.stage[lang]} ｜ ` : '';
+    this.els.chapterLabel.textContent = `${stagePrefix}${scene.chapterLabel[lang]}`;
     this.els.discoveryCount.textContent = `${discoveredCount}/${totalCount}`;
     this.els.dragHint.textContent = t.dragHint;
 
@@ -263,9 +264,10 @@ export class ReaderHUD {
     this.els.btnBilingual.textContent = biLabel;
     this.els.btnBilingual.classList.toggle('active', Boolean(secondaryLang));
 
-    this.els.subPrimary.textContent = scene.text[lang];
+    const subSource = scene.subtitle || scene.text;
+    this.els.subPrimary.textContent = subSource[lang];
     if (secondaryLang && secondaryLang !== lang) {
-      this.els.subSecondary.textContent = scene.text[secondaryLang];
+      this.els.subSecondary.textContent = subSource[secondaryLang];
       this.els.subSecondary.style.display = 'block';
     } else {
       this.els.subSecondary.style.display = 'none';

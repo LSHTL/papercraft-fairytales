@@ -202,11 +202,15 @@ function goToScene(index, { silentPageTurn = false } = {}) {
 function playCurrentSceneNarration() {
   if (!state.story || !state.voiceEnabled) return;
   const sceneCfg = state.story.scenes[state.sceneIndex];
+  const fallbackText =
+    (sceneCfg.narration && sceneCfg.narration[state.lang]) ||
+    (sceneCfg.subtitle && sceneCfg.subtitle[state.lang]) ||
+    '';
   voiceManager.play({
     audioBasePath: state.story.audioBasePath,
     sceneId: sceneCfg.id,
     lang: state.lang,
-    fallbackText: sceneCfg.text[state.lang],
+    fallbackText,
   });
 }
 
