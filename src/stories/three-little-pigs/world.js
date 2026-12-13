@@ -1,5 +1,7 @@
-import * as THREE from '../../vendor/three.module.min.js';
-import { createGroundTexture, getRoadZ, getRiverX } from './textures.js';
+// 《三隻小豬》專屬 3D 紙雕舞台（繼承共用 BasePapercraftWorld 引擎）
+import * as THREE from '../../../vendor/three.module.min.js';
+import { BasePapercraftWorld } from '../../engine/BaseWorld.js?v=20';
+import { createGroundTexture, getRoadZ, getRiverX } from '../../engine/textures.js?v=20';
 import {
   createPaperTree,
   createPaperBush,
@@ -9,111 +11,25 @@ import {
   createPaperCharacter,
   createPaperFence,
   createPaperCloud,
-  createSparkleBeacon,
-} from './papercraft.js?v=19';
+} from '../../engine/papercraft.js?v=20';
 
-function easeOutBack(t) {
-  const c1 = 1.70158;
-  const c3 = c1 + 1;
-  return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
-}
-
-export class PapercraftWorld {
-  constructor(canvas, { onInteract, onPopUpSound } = {}) {
-    this.canvas = canvas;
-    this.onInteract = onInteract || (() => {});
-    this.onPopUpSound = onPopUpSound || (() => {});
-
-    this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.FogExp2('#f5e6c8', 0.011);
-
-    this.camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.2, 160);
-    this.camera.position.set(0.5, 12.2, 15.2);
-
-    this.renderer = new THREE.WebGLRenderer({
-      canvas,
-      antialias: true,
-      alpha: true,
-      powerPreference: 'high-performance',
-    });
-    const isCompactDevice = Math.min(window.innerWidth, window.innerHeight) < 620;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isCompactDevice ? 1.75 : 2));
-    this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
-
-    // Lights
-    this.ambientLight = new THREE.HemisphereLight('#fff4dc', '#8f7d5e', 0.9);
-    this.scene.add(this.ambientLight);
-
-    this.sunLight = new THREE.DirectionalLight('#fff1cc', 1.55);
-    this.sunLight.position.set(16, 22, 14);
-    this.sunLight.castShadow = true;
-    const shadowSize = isCompactDevice ? 1024 : 2048;
-    this.sunLight.shadow.mapSize.set(shadowSize, shadowSize);
-    this.sunLight.shadow.camera.near = 2;
-    this.sunLight.shadow.camera.far = 90;
-    this.sunLight.shadow.camera.left = -28;
-    this.sunLight.shadow.camera.right = 28;
-    this.sunLight.shadow.camera.top = 22;
-    this.sunLight.shadow.camera.bottom = -22;
-    this.sunLight.shadow.bias = -0.0005;
-    this.scene.add(this.sunLight);
-    this.scene.add(this.sunLight.target);
-
-    // State collections
-    this.popUps = [];
-    this.interactableObjects = new Map(); // interactId -> { obj, beacon, baseScale, pulse }
-    this.discoveredIds = new Set();
-    this.activeSceneInteractables = new Set();
+export class ThreeLittlePigsWorld extends BasePapercraftWorld {
+  constructor(canvas, opts = {}) {
+    super(canvas, { ...opts, autoInit: false });
 
     this.houses = {};
     this.pigs = [];
     this.wolf = null;
-    this.clouds = [];
-    this.particles = [];
-    this.starField = null;
-    this.moonGroup = null;
+    this.bridge = null;
+    this.bridgeInfo = null;
     this.nightGarland = null;
+    this.garlandMat = null;
+    this.garlandLineMat = null;
 
-    // Smooth camera & lighting interpolation targets
-    this.camTargetPos = new THREE.Vector3(0.5, 12.2, 15.2);
-    this.camTargetLook = new THREE.Vector3(0.5, 0.9, 0.2);
-    this.camCurrentLook = new THREE.Vector3(0.5, 0.9, 0.2);
-
-    this.dragOffset = { yaw: 0, pitch: 0 };
-    this.dragVelocity = { yaw: 0, pitch: 0 };
-    this.zoomFactor = 1.0; // User pinch / wheel zoom (0.72 .. 1.38)
-    this.responsiveDistScale = 1.0; // Automatic camera pullback for portrait phone / iPad
-    this.activePointers = new Map();
-    this.pinchStartDist = 0;
-    this.pinchStartZoom = 1.0;
-    this.wasPinching = false;
-    this.isDragging = false;
-    this.pointerDownPos = { x: 0, y: 0 };
-    this.lastPointerPos = { x: 0, y: 0 };
-    this.dragDistance = 0;
-
-    this.lightTarget = {
-      fog: new THREE.Color('#f5e6c8'),
-      sunColor: new THREE.Color('#fff1cc'),
-      sunIntensity: 1.55,
-      sunPos: new THREE.Vector3(16, 22, 14),
-      ambientColor: new THREE.Color('#e9d8ba'),
-      ambientIntensity: 0.88,
-      windowGlow: 0.12,
-      starsOpacity: 0,
-    };
-    this.currentWindowGlow = 0.12;
-    this.currentStarsOpacity = 0;
     this.currentWolfState = 'hidden';
     this.wolfCueElapsed = 0;
     this.wolfKnockPulse = 0;
     this.wolfDizzyRing = null;
-    this.currentSceneIndex = 0;
     this.pigSpeed = 5.5;
     this.dancingPigs = new Set();
     this.boilingSmokeActive = false;
@@ -122,46 +38,10 @@ export class PapercraftWorld {
       stick: { intensity: 0, remaining: 0 },
       brick: { intensity: 0, remaining: 0 },
     };
-
-    this.raycaster = new THREE.Raycaster();
-    this.pointerNDC = new THREE.Vector2(-99, -99);
-    this._upVec = new THREE.Vector3(0, 1, 0);
-    this._tmpNormal = new THREE.Vector3();
-    this.hoveredId = null;
-
-    this.clock = new THREE.Clock();
-    this.elapsed = 0;
     this.smokeTimer = 0;
     this.windTimer = 0;
-    this.running = false;
-    this.rafId = null;
 
-    this._buildDiorama();
-    this._bindEvents();
-    this.resize();
-  }
-
-  _registerPopUp(obj) {
-    this.scene.add(obj);
-    if (obj.userData.popUp) {
-      this.popUps.push(obj);
-    }
-    return obj;
-  }
-
-  _registerInteractable(id, obj, beaconOffset = new THREE.Vector3(0, 2.2, 0)) {
-    const beacon = createSparkleBeacon();
-    beacon.position.copy(obj.position).add(beaconOffset);
-    beacon.visible = false;
-    this.scene.add(beacon);
-
-    this.interactableObjects.set(id, {
-      id,
-      obj,
-      beacon,
-      beaconBaseY: beacon.position.y,
-      bounce: 0,
-    });
+    this._initWorld();
   }
 
   _buildDiorama() {
@@ -546,49 +426,8 @@ export class PapercraftWorld {
     this._registerInteractable('moon_lantern', moonGroup, new THREE.Vector3(0, 0, 0.4));
   }
 
-  applyScene(sceneCfg, index) {
-    this.currentSceneIndex = index;
-    this.camTargetPos.set(sceneCfg.camera.x, sceneCfg.camera.y, sceneCfg.camera.z);
-    this.camTargetLook.set(sceneCfg.camera.lookX, sceneCfg.camera.lookY, sceneCfg.camera.lookZ);
 
-    // Gently re-center user drag offset on scene turn
-    this.dragOffset.yaw *= 0.25;
-    this.dragOffset.pitch *= 0.25;
-
-    // Lighting transition targets
-    const l = sceneCfg.lighting;
-    this.lightTarget.fog.set(l.fog);
-    this.lightTarget.sunColor.set(l.sunColor);
-    this.lightTarget.sunIntensity = l.sunIntensity;
-    this.lightTarget.sunPos.set(...l.sunPos);
-    this.lightTarget.ambientColor.set(l.ambientColor);
-    this.lightTarget.ambientIntensity = l.ambientIntensity;
-    this.lightTarget.windowGlow = l.windowGlow;
-    this.lightTarget.starsOpacity = l.starsOpacity;
-
-    // Update sky CSS gradient on body/canvas parent for warm painted backdrop
-    if (this.canvas.parentElement) {
-      this.canvas.parentElement.style.setProperty('--sky-top', l.skyTop);
-      this.canvas.parentElement.style.setProperty('--sky-bottom', l.skyBottom);
-    }
-
-    // Unlock non-house pop-up zones! (Straw, Stick, Brick houses are controlled explicitly for audio-visual sync)
-    const controlledHouses = new Set([this.houses.straw, this.houses.stick, this.houses.brick]);
-    let newlyUnlocked = false;
-    const allowedZones = new Set(sceneCfg.unlockZones);
-    for (const pop of this.popUps) {
-      if (controlledHouses.has(pop)) continue;
-      const pu = pop.userData.popUp;
-      if (allowedZones.has(pu.zone) && !pu.unlocked) {
-        pu.unlocked = true;
-        pu.elapsed = 0;
-        newlyUnlocked = true;
-      }
-    }
-    if (newlyUnlocked) {
-      this.onPopUpSound();
-    }
-
+  _onApplyScene(sceneCfg) {
     // Reset transient scene cues
     this.pigSpeed = 4.6;
     this.dancingPigs.clear();
@@ -657,9 +496,6 @@ export class PapercraftWorld {
     // Starting wolf staging for this chapter
     this.applyWolfCue(sceneCfg.wolfState, true);
 
-    // Update which interactable beacons glow softly in the active scene
-    this.activeSceneInteractables = new Set(sceneCfg.interactables || []);
-    this._refreshBeacons();
   }
 
   setHouseState(key, state, { instant = false } = {}) {
@@ -859,262 +695,6 @@ export class PapercraftWorld {
     }
   }
 
-  _refreshBeacons() {
-    for (const [id, entry] of this.interactableObjects.entries()) {
-      const isActive = this.activeSceneInteractables.has(id);
-      const isDiscovered = this.discoveredIds.has(id);
-      entry.beacon.visible = isActive && !isDiscovered;
-      if (id === 'wolf_actor') {
-        entry.beacon.visible = entry.beacon.visible && this.wolf.visible;
-      }
-      if (id === 'moon_lantern') {
-        entry.beacon.visible = entry.beacon.visible && this.lightTarget.starsOpacity > 0.5;
-      }
-    }
-  }
-
-  // Spawn cozy smoke or warm soup steam puffs
-  spawnSmokeBurst(origin, count = 5, colorfulSteam = false) {
-    const geo = new THREE.SphereGeometry(0.24, 8, 8);
-    for (let i = 0; i < count; i++) {
-      const mat = new THREE.MeshBasicMaterial({
-        color: colorfulSteam ? (i % 2 === 0 ? '#ffe5b4' : '#ffb8a8') : '#f6efe2',
-        transparent: true,
-        opacity: 0.72,
-      });
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.copy(origin).add(
-        new THREE.Vector3((Math.random() - 0.5) * 0.45, Math.random() * 0.3, (Math.random() - 0.5) * 0.45)
-      );
-      this.scene.add(mesh);
-      this.particles.push({
-        mesh,
-        vel: new THREE.Vector3((Math.random() - 0.5) * 0.45, 1.0 + Math.random() * 0.9, (Math.random() - 0.5) * 0.35),
-        life: 0,
-        maxLife: 1.8 + Math.random() * 1.1,
-        grow: 1.6,
-        spin: 0.5,
-      });
-    }
-  }
-
-  // Spawn swirling paper straw/leaf wind particles
-  spawnWindBurst(origin, dir, count = 18) {
-    const geo = new THREE.PlaneGeometry(0.28, 0.14);
-    const colors = ['#f2d16b', '#e2b14c', '#b47f4f', '#f7eed4'];
-    for (let i = 0; i < count; i++) {
-      const mat = new THREE.MeshBasicMaterial({
-        color: colors[i % colors.length],
-        side: THREE.DoubleSide,
-        transparent: true,
-        opacity: 0.92,
-      });
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.copy(origin);
-      this.scene.add(mesh);
-      this.particles.push({
-        mesh,
-        vel: new THREE.Vector3(
-          dir.x * (0.6 + Math.random() * 0.7) + (Math.random() - 0.5) * 2.0,
-          0.9 + Math.random() * 2.1,
-          dir.z * (0.6 + Math.random() * 0.7) + (Math.random() - 0.5) * 1.8
-        ),
-        life: 0,
-        maxLife: 1.2 + Math.random() * 0.9,
-        grow: 0.3,
-        spin: 7.5,
-      });
-    }
-  }
-
-  // Golden sparkle burst when reader taps an interactive prop!
-  spawnSparkleBurst(origin, count = 14) {
-    const geo = new THREE.OctahedronGeometry(0.11, 0);
-    const colors = ['#ffe57f', '#fff6cc', '#ffab85', '#ffd06b'];
-    for (let i = 0; i < count; i++) {
-      const mat = new THREE.MeshBasicMaterial({
-        color: colors[i % colors.length],
-        transparent: true,
-        opacity: 0.95,
-      });
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.copy(origin);
-      this.scene.add(mesh);
-      const a = (i / count) * Math.PI * 2;
-      const spd = 1.4 + Math.random() * 1.6;
-      this.particles.push({
-        mesh,
-        vel: new THREE.Vector3(Math.cos(a) * spd, 1.6 + Math.random() * 1.6, Math.sin(a) * spd),
-        life: 0,
-        maxLife: 0.9 + Math.random() * 0.45,
-        grow: -0.6,
-        spin: 6.0,
-      });
-    }
-  }
-
-  triggerPropInteraction(id) {
-    const entry = this.interactableObjects.get(id);
-    if (!entry) return;
-
-    const isNew = !this.discoveredIds.has(id);
-    this.discoveredIds.add(id);
-    entry.bounce = 1.0;
-    this._refreshBeacons();
-
-    const pos = new THREE.Vector3();
-    entry.obj.getWorldPosition(pos);
-    pos.y += 1.4;
-    this.spawnSparkleBurst(pos, 16);
-
-    if (id === 'brick_chimney' || id === 'mom_house' || id === 'brick_house') {
-      const smokeOrigin =
-        id === 'mom_house'
-          ? new THREE.Vector3(-0.8, 4.1, -3.7)
-          : new THREE.Vector3(43.5, 4.5, -2.5);
-      this.spawnSmokeBurst(smokeOrigin, 9, id === 'brick_chimney');
-    } else if (id === 'wolf_actor') {
-      this.spawnWindBurst(pos, new THREE.Vector3(2.5, 1.2, -2.0), 16);
-    } else if (id === 'hay_bale' || id === 'straw_house') {
-      this.spawnWindBurst(pos, new THREE.Vector3(0, 1.8, 0), 12);
-    }
-
-    this.onInteract({
-      id,
-      isNew,
-      discoveredCount: this.discoveredIds.size,
-      totalCount: this.getTotalDiscoverables(),
-    });
-  }
-
-  getTotalDiscoverables() {
-    return this.interactableObjects.size;
-  }
-
-  _bindEvents() {
-    window.addEventListener('resize', () => this.resize());
-    window.addEventListener('orientationchange', () => {
-      setTimeout(() => this.resize(), 120);
-    });
-
-    this.canvas.addEventListener('pointerdown', (e) => {
-      this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (this.activePointers.size === 1) {
-        this.isDragging = true;
-        this.wasPinching = false;
-        this.dragDistance = 0;
-        this.pointerDownPos = { x: e.clientX, y: e.clientY };
-        this.lastPointerPos = { x: e.clientX, y: e.clientY };
-      } else if (this.activePointers.size === 2) {
-        this.isDragging = false;
-        this.wasPinching = true;
-        const pts = Array.from(this.activePointers.values());
-        this.pinchStartDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
-        this.pinchStartZoom = this.zoomFactor;
-      }
-    });
-
-    window.addEventListener('pointermove', (e) => {
-      const rect = this.canvas.getBoundingClientRect();
-      this.pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      this.pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-
-      if (this.activePointers.has(e.pointerId)) {
-        this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      }
-
-      if (this.activePointers.size === 2) {
-        const pts = Array.from(this.activePointers.values());
-        const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
-        if (this.pinchStartDist > 10 && dist > 10) {
-          const ratio = this.pinchStartDist / dist;
-          this.zoomFactor = THREE.MathUtils.clamp(this.pinchStartZoom * ratio, 0.72, 1.38);
-        }
-        return;
-      }
-
-      if (this.isDragging) {
-        const dx = e.clientX - this.lastPointerPos.x;
-        const dy = e.clientY - this.lastPointerPos.y;
-        this.dragDistance += Math.hypot(dx, dy);
-        this.dragOffset.yaw = THREE.MathUtils.clamp(this.dragOffset.yaw - dx * 0.0042, -0.58, 0.58);
-        this.dragOffset.pitch = THREE.MathUtils.clamp(this.dragOffset.pitch + dy * 0.015, -2.6, 3.2);
-        this.lastPointerPos = { x: e.clientX, y: e.clientY };
-      }
-    });
-
-    const onPointerEnd = (e) => {
-      this.activePointers.delete(e.pointerId);
-      if (this.activePointers.size === 0) {
-        if (this.isDragging && !this.wasPinching && this.dragDistance < 10) {
-          const rect = this.canvas.getBoundingClientRect();
-          this.pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-          this.pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-          this._handleClick();
-        }
-        this.isDragging = false;
-        this.wasPinching = false;
-      } else if (this.activePointers.size === 1) {
-        const remaining = Array.from(this.activePointers.values())[0];
-        this.lastPointerPos = { x: remaining.x, y: remaining.y };
-        this.isDragging = true;
-      }
-    };
-
-    window.addEventListener('pointerup', onPointerEnd);
-    window.addEventListener('pointercancel', onPointerEnd);
-
-    // Gentle desktop / iPad trackpad wheel zoom
-    this.canvas.addEventListener(
-      'wheel',
-      (e) => {
-        e.preventDefault();
-        const delta = Math.sign(e.deltaY) * Math.min(Math.abs(e.deltaY), 80) * 0.0014;
-        this.zoomFactor = THREE.MathUtils.clamp(this.zoomFactor + delta, 0.72, 1.38);
-      },
-      { passive: false }
-    );
-  }
-
-  _pickInteractable() {
-    this.raycaster.setFromCamera(this.pointerNDC, this.camera);
-    const hits = this.raycaster.intersectObjects(this.scene.children, true);
-    for (const hit of hits) {
-      let cur = hit.object;
-      while (cur) {
-        if (cur.userData && cur.userData.interactId) {
-          const id = cur.userData.interactId;
-          if (id.startsWith('pig_')) return id;
-          if (this.interactableObjects.has(id)) return id;
-        }
-        cur = cur.parent;
-      }
-    }
-    return null;
-  }
-
-  _handleClick() {
-    const id = this._pickInteractable();
-    if (!id) return;
-    if (id.startsWith('pig_')) {
-      const idx = parseInt(id.split('_')[1], 10);
-      const pig = this.pigs[idx];
-      if (pig) {
-        pig.userData.bounceBoost = 1.0;
-        const pos = pig.position.clone().add(new THREE.Vector3(0, 1.3, 0));
-        this.spawnSparkleBurst(pos, 10);
-        this.onInteract({
-          id,
-          isNew: false,
-          discoveredCount: this.discoveredIds.size,
-          totalCount: this.getTotalDiscoverables(),
-        });
-      }
-      return;
-    }
-    this.triggerPropInteraction(id);
-  }
-
   _worldToBridgeLocal(wx, wz) {
     const b = this.bridgeInfo;
     if (!b) return { lx: 999, lz: 999 };
@@ -1204,74 +784,61 @@ export class PapercraftWorld {
     }
   }
 
-  resize() {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    const aspect = w / Math.max(1, h);
 
-    // Automatic FOV & camera pullback for Phone Portrait, iPad Portrait, and Desktop/Landscape
-    if (aspect >= 1.32) {
-      this.camera.fov = 36;
-      this.responsiveDistScale = 1.0;
-    } else if (aspect >= 0.85) {
-      // iPad Portrait / Square screens
-      const t = (1.32 - aspect) / (1.32 - 0.85);
-      this.camera.fov = THREE.MathUtils.lerp(36, 44, t);
-      this.responsiveDistScale = THREE.MathUtils.lerp(1.0, 1.12, t);
-    } else {
-      // Smartphone Portrait: widen vertical FOV & pull back so all 3 pigs, houses & wolf stay framed!
-      const t = THREE.MathUtils.clamp((0.85 - aspect) / (0.85 - 0.45), 0, 1);
-      this.camera.fov = THREE.MathUtils.lerp(44, 54, t);
-      this.responsiveDistScale = THREE.MathUtils.lerp(1.12, 1.28, t);
-    }
-
-    this.camera.aspect = aspect;
-    this.camera.updateProjectionMatrix();
-    const isCompact = Math.min(w, h) < 620;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isCompact ? 1.75 : 2));
-    this.renderer.setSize(w, h);
+  _isCustomInteractable(id) {
+    return id.startsWith('pig_');
   }
 
-  setPaused(paused) {
-    this.paused = Boolean(paused);
-    if (!this.paused) {
-      // Drain accumulated clock delta so resuming never jumps
-      this.clock.getDelta();
+  _onCustomClick(id) {
+    if (!id.startsWith('pig_')) return false;
+    const idx = parseInt(id.split('_')[1], 10);
+    const pig = this.pigs[idx];
+    if (pig) {
+      pig.userData.bounceBoost = 1.0;
+      const pos = pig.position.clone().add(new THREE.Vector3(0, 1.3, 0));
+      this.spawnSparkleBurst(pos, 10);
+      this.onInteract({
+        id,
+        isNew: false,
+        discoveredCount: this.discoveredIds.size,
+        totalCount: this.getTotalDiscoverables(),
+      });
+    }
+    return true;
+  }
+
+  _onPropEffect(id, pos) {
+    if (id === 'brick_chimney' || id === 'mom_house' || id === 'brick_house') {
+      const smokeOrigin =
+        id === 'mom_house'
+          ? new THREE.Vector3(-0.8, 4.1, -3.7)
+          : new THREE.Vector3(43.5, 4.5, -2.5);
+      this.spawnSmokeBurst(smokeOrigin, 9, id === 'brick_chimney');
+    } else if (id === 'wolf_actor') {
+      this.spawnWindBurst(pos, new THREE.Vector3(2.5, 1.2, -2.0), 16);
+    } else if (id === 'hay_bale' || id === 'straw_house') {
+      this.spawnWindBurst(pos, new THREE.Vector3(0, 1.8, 0), 12);
     }
   }
 
-  start() {
-    if (this.running) return;
-    this.running = true;
-    this.paused = false;
-    this.clock.start();
-    const tick = () => {
-      if (!this.running) return;
-      this.rafId = requestAnimationFrame(tick);
-      const dt = Math.min(this.clock.getDelta(), 0.05);
-      if (this.paused) {
-        this._updatePaused(dt);
-      } else {
-        this._update(dt);
-      }
-      this.renderer.render(this.scene, this.camera);
-    };
-    tick();
+  _shouldBeaconBeVisible(id, baseVisible) {
+    if (id === 'wolf_actor') {
+      return baseVisible && Boolean(this.wolf && this.wolf.visible);
+    }
+    if (id === 'moon_lantern') {
+      return baseVisible && this.lightTarget.starsOpacity > 0.5;
+    }
+    return null;
   }
 
-  // While story playback is paused, freeze narrative choreography (pigs walking, wolf cues, clouds, house folding)
-  // while keeping 3D camera orbit fine-tuning AND interactive prop click/hover/bounce/sparkle responses fully alive!
-  _updatePaused(dt) {
-    // 1. Hover picking & cursor feedback
-    const hovered = !this.isDragging ? this._pickInteractable() : null;
-    if (hovered !== this.hoveredId) {
-      this.hoveredId = hovered;
-      this.canvas.style.cursor = hovered ? 'pointer' : this.isDragging ? 'grabbing' : 'grab';
-    } else if (this.isDragging && this.canvas.style.cursor !== 'grabbing') {
-      this.canvas.style.cursor = 'grabbing';
+  _onBeaconUpdate(id, entry) {
+    if (id === 'wolf_actor' && this.wolf) {
+      entry.beacon.position.x = this.wolf.position.x;
+      entry.beacon.position.z = this.wolf.position.z;
     }
+  }
 
-    // 2. Clicked pig bounce & spin response (without moving story position!)
+  _onPausedUpdate(dt) {
     for (const pig of this.pigs) {
       if (pig.userData.bounceBoost > 0) {
         pig.userData.bounceBoost = Math.max(0, pig.userData.bounceBoost - dt * 2.4);
@@ -1281,79 +848,9 @@ export class PapercraftWorld {
         pig.userData.body.rotation.y = THREE.MathUtils.lerp(pig.userData.body.rotation.y, 0, dt * 8);
       }
     }
-
-    // 3. Clicked prop bounce & hover scale response
-    for (const [id, entry] of this.interactableObjects.entries()) {
-      if (entry.bounce > 0) {
-        entry.bounce = Math.max(0, entry.bounce - dt * 2.4);
-        const pulse = 1 + Math.sin(entry.bounce * Math.PI * 2) * 0.16 * entry.bounce;
-        entry.obj.scale.set(pulse, 1 + Math.sin(entry.bounce * Math.PI) * 0.18, pulse);
-      } else if (this.hoveredId === id && entry.obj.userData.popUp?.progress === 1) {
-        entry.obj.scale.setScalar(1.05);
-      } else if (entry.obj.userData.popUp?.progress === 1 && Math.abs(entry.obj.scale.x - 1) > 0.002) {
-        const s = THREE.MathUtils.lerp(entry.obj.scale.x, 1, dt * 10);
-        entry.obj.scale.setScalar(s);
-      }
-    }
-
-    // 4. Interaction particle bursts (sparkles / hay / smoke from prop taps)
-    for (let i = this.particles.length - 1; i >= 0; i--) {
-      const p = this.particles[i];
-      p.life += dt;
-      if (p.life >= p.maxLife) {
-        this.scene.remove(p.mesh);
-        p.mesh.geometry.dispose();
-        p.mesh.material.dispose();
-        this.particles.splice(i, 1);
-        continue;
-      }
-      const ratio = p.life / p.maxLife;
-      p.mesh.position.addScaledVector(p.vel, dt);
-      p.vel.y -= dt * (p.grow < 0 ? 3.2 : 0.15);
-      p.mesh.rotation.x += p.spin * dt;
-      p.mesh.rotation.z += p.spin * 0.7 * dt;
-      const sc = Math.max(0.05, 1 + p.grow * ratio);
-      p.mesh.scale.setScalar(sc);
-      p.mesh.material.opacity = (1 - ratio) * 0.85;
-    }
-
-    // 5. Smooth 3D Diorama Camera orbit + zoom fine-tuning while paused!
-    const offset = this.camTargetPos.clone().sub(this.camTargetLook);
-    offset.multiplyScalar(this.responsiveDistScale * this.zoomFactor);
-    offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.dragOffset.yaw);
-    offset.y = THREE.MathUtils.clamp(offset.y + this.dragOffset.pitch, 5.5, 24.0);
-    const desiredCam = this.camCurrentLook.clone().add(offset);
-    this.camera.position.lerp(desiredCam, Math.min(1, dt * 8.0));
-    this.camera.lookAt(this.camCurrentLook);
   }
 
-  stop() {
-    this.running = false;
-    if (this.rafId) cancelAnimationFrame(this.rafId);
-  }
-
-  _update(dt) {
-    this.elapsed += dt;
-
-    // 1. Pop-up hinge unfolding animations + gentle paper breeze sway
-    for (const pop of this.popUps) {
-      const pu = pop.userData.popUp;
-      if (!pu.unlocked) continue;
-      if (pu.progress < 1) {
-        pu.elapsed += dt;
-        const localT = Math.max(0, (pu.elapsed - pu.delay) / 0.72);
-        pu.progress = Math.min(1, localT);
-        const eased = easeOutBack(pu.progress);
-        pop.rotation.x = THREE.MathUtils.lerp(-Math.PI / 2, 0, eased);
-        const s = THREE.MathUtils.clamp(eased, 0.01, 1.08);
-        pop.scale.setScalar(s);
-      } else {
-        pop.scale.setScalar(1);
-        const sway = pu.sway ? Math.sin(this.elapsed * 1.45 + pu.phase) * pu.sway : 0;
-        pop.rotation.x = sway;
-      }
-    }
-
+  _onUpdate(dt) {
     // 2. Houses blow-down card-folding, dramatic wind shake & glowing night windows
     this.currentWindowGlow = THREE.MathUtils.lerp(
       this.currentWindowGlow,
@@ -1583,102 +1080,11 @@ export class PapercraftWorld {
       }
     }
 
-    // 6. Clouds, Stars, Moon & Garland Night Glow
-    for (const c of this.clouds) {
-      c.position.x = c.userData.baseX + Math.sin(this.elapsed * c.userData.speed) * 2.2;
-      c.position.y += Math.sin(this.elapsed * 0.7 + c.userData.baseX) * 0.0015;
-    }
 
-    this.currentStarsOpacity = THREE.MathUtils.lerp(
-      this.currentStarsOpacity,
-      this.lightTarget.starsOpacity,
-      dt * 1.8
-    );
-    if (this.starField) {
-      this.starField.material.opacity =
-        this.currentStarsOpacity * (0.78 + Math.sin(this.elapsed * 2.6) * 0.22);
-    }
-    if (this.moonMat) {
-      this.moonMat.opacity = Math.max(0, (this.currentStarsOpacity - 0.35) * 1.55);
-      this.moonGroup.position.y = 8.2 + Math.sin(this.elapsed * 1.1) * 0.18;
-    }
     if (this.garlandMat && this.garlandLineMat) {
       const gAlpha = Math.max(0, (this.currentWindowGlow - 0.45) * 1.15);
       this.garlandMat.opacity = Math.min(1, gAlpha);
       this.garlandLineMat.opacity = Math.min(0.7, gAlpha);
     }
-
-    // 7. Interactive hover & bounce feedback + gentle golden sparkle beacons
-    const hovered = !this.isDragging ? this._pickInteractable() : null;
-    if (hovered !== this.hoveredId) {
-      this.hoveredId = hovered;
-      this.canvas.style.cursor = hovered ? 'pointer' : this.isDragging ? 'grabbing' : 'grab';
-    }
-
-    for (const [id, entry] of this.interactableObjects.entries()) {
-      if (entry.beacon.visible) {
-        entry.beacon.position.y = entry.beaconBaseY + Math.sin(this.elapsed * 3.0 + id.length) * 0.18;
-        if (id === 'wolf_actor') {
-          entry.beacon.position.x = this.wolf.position.x;
-          entry.beacon.position.z = this.wolf.position.z;
-        }
-        const s = 0.85 + Math.sin(this.elapsed * 4.2 + id.length) * 0.18;
-        entry.beacon.scale.setScalar(s);
-      }
-
-      if (entry.bounce > 0) {
-        entry.bounce = Math.max(0, entry.bounce - dt * 2.4);
-        const pulse = 1 + Math.sin(entry.bounce * Math.PI * 2) * 0.16 * entry.bounce;
-        entry.obj.scale.set(pulse, 1 + Math.sin(entry.bounce * Math.PI) * 0.18, pulse);
-      } else if (this.hoveredId === id && entry.obj.userData.popUp?.progress === 1) {
-        const hs = 1.05 + Math.sin(this.elapsed * 7) * 0.02;
-        entry.obj.scale.setScalar(hs);
-      }
-    }
-
-    // 8. Particle physics
-    for (let i = this.particles.length - 1; i >= 0; i--) {
-      const p = this.particles[i];
-      p.life += dt;
-      if (p.life >= p.maxLife) {
-        this.scene.remove(p.mesh);
-        p.mesh.geometry.dispose();
-        p.mesh.material.dispose();
-        this.particles.splice(i, 1);
-        continue;
-      }
-      const ratio = p.life / p.maxLife;
-      p.mesh.position.addScaledVector(p.vel, dt);
-      p.vel.y -= dt * (p.grow < 0 ? 3.2 : 0.15);
-      p.mesh.rotation.x += p.spin * dt;
-      p.mesh.rotation.z += p.spin * 0.7 * dt;
-      const sc = Math.max(0.05, 1 + p.grow * ratio);
-      p.mesh.scale.setScalar(sc);
-      p.mesh.material.opacity = (1 - ratio) * 0.85;
-    }
-
-    // 9. Smooth lighting interpolation
-    this.scene.fog.color.lerp(this.lightTarget.fog, dt * 2.0);
-    this.sunLight.color.lerp(this.lightTarget.sunColor, dt * 2.0);
-    this.sunLight.intensity = THREE.MathUtils.lerp(this.sunLight.intensity, this.lightTarget.sunIntensity, dt * 2.0);
-    this.sunLight.position.lerp(this.lightTarget.sunPos, dt * 1.8);
-    this.sunLight.target.position.lerp(this.camTargetLook, dt * 2.0);
-    this.ambientLight.color.lerp(this.lightTarget.ambientColor, dt * 2.0);
-    this.ambientLight.intensity = THREE.MathUtils.lerp(
-      this.ambientLight.intensity,
-      this.lightTarget.ambientIntensity,
-      dt * 2.0
-    );
-
-    // 10. Smooth 3/4 Diorama Camera with gentle user drag orbit + pinch/wheel zoom + device adaptation
-    this.camCurrentLook.lerp(this.camTargetLook, dt * 2.6);
-    const offset = this.camTargetPos.clone().sub(this.camTargetLook);
-    offset.multiplyScalar(this.responsiveDistScale * this.zoomFactor);
-    // Apply gentle horizontal yaw & vertical pitch drag offset around look target
-    offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.dragOffset.yaw);
-    offset.y = THREE.MathUtils.clamp(offset.y + this.dragOffset.pitch, 5.5, 24.0);
-    const desiredCam = this.camCurrentLook.clone().add(offset);
-    this.camera.position.lerp(desiredCam, dt * 2.8);
-    this.camera.lookAt(this.camCurrentLook);
   }
 }

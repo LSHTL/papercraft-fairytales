@@ -1,8 +1,7 @@
-import { BookshelfView } from './ui/bookshelf.js?v=19';
-import { ReaderHUD } from './ui/readerHUD.js?v=19';
-import { CinematicCutscene } from './ui/cinematicCutscene.js?v=18';
+import { BookshelfView } from './ui/bookshelf.js?v=20';
+import { ReaderHUD } from './ui/readerHUD.js?v=20';
+import { CinematicCutscene } from './ui/cinematicCutscene.js?v=20';
 import { getActiveSubtitleSegment } from './ui/subtitleSync.js?v=9';
-import { PapercraftWorld } from './engine/world.js?v=19';
 import { CozySoundscape } from './audio/soundscape.js?v=17';
 import { VoiceManager } from './audio/voiceManager.js?v=16';
 
@@ -29,11 +28,12 @@ let cueSyncRaf = null;
 let firedCueSet = new Set();
 let cutsceneDismissedForTurn = false;
 let cutsceneOpenedForTurn = false;
-let cutsceneStartOverride = null; // 0 when user explicitly clicks "欣賞本章動畫"
+let cutsceneStartOverride = null;
+let isOpeningStory = false;
 
 const shelfEl = document.getElementById('bookshelfScreen');
 const readerEl = document.getElementById('readerScreen');
-const canvasEl = document.getElementById('papercraftCanvas');
+let canvasEl = document.getElementById('papercraftCanvas');
 const hudEl = document.getElementById('readerHud');
 const cinemaEl = document.getElementById('cinemaOverlay');
 const transitionOverlay = document.getElementById('bookTransition');
@@ -92,10 +92,28 @@ const voiceManager = new VoiceManager({
 });
 
 let world = null;
+let activeWorldStoryId = null;
 
-function ensureWorld() {
-  if (world) return world;
-  world = new PapercraftWorld(canvasEl, {
+function disposeCurrentWorld() {
+  if (!world) return;
+  world.dispose();
+  world = null;
+  activeWorldStoryId = null;
+  // Replace canvas with a clean element so switching stories never reuses a stale WebGL context on iOS/Safari
+  if (canvasEl && canvasEl.parentElement) {
+    const freshCanvas = document.createElement('canvas');
+    freshCanvas.id = 'papercraftCanvas';
+    canvasEl.replaceWith(freshCanvas);
+    canvasEl = freshCanvas;
+  }
+}
+
+function mountWorldForStory(storyId, WorldClass) {
+  if (world && activeWorldStoryId === storyId) {
+    return world;
+  }
+  disposeCurrentWorld();
+  world = new WorldClass(canvasEl, {
     onPopUpSound: () => soundscape.playPopUp(),
     onInteract: ({ id, isNew, discoveredCount, totalCount }) => {
       state.discoveredCount = discoveredCount;
@@ -105,6 +123,8 @@ function ensureWorld() {
       readerHUD.showReaction(id, state.lang, isNew);
     },
   });
+  activeWorldStoryId = storyId;
+  state.discoveredCount = world.discoveredIds.size;
   state.totalCount = world.getTotalDiscoverables();
   return world;
 }
@@ -162,7 +182,6 @@ function dispatchCue(cue, idx) {
   if (world) {
     world.executeCue(cue);
   }
-  // Avoid duplicating SFX if the cutscene shot itself handles SFX
   if (!cutscenePlayer.active) {
     playCueSfx(cue.sfx);
   }
@@ -281,10 +300,10 @@ const bookshelf = new BookshelfView(shelfEl, {
     if (state.secondaryLang === newLang) state.secondaryLang = null;
     bookshelf.render();
   },
-  onOpenStory: (story) => {
+  onOpenStory: (storyEntry) => {
     soundscape.init();
     soundscape.playPageTurn();
-    openStoryWithTransition(story);
+    openStoryWithTransition(storyEntry);
   },
 });
 
@@ -378,14 +397,28 @@ const readerHUD = new ReaderHUD(hudEl, {
   },
 });
 
-function openStoryWithTransition(story) {
-  state.story = story;
-  state.sceneIndex = 0;
-  preloadStoryCutscenes(story);
-
+async function openStoryWithTransition(storyEntry) {
+  if (isOpeningStory || !storyEntry || !storyEntry.loadStory) return;
+  isOpeningStory = true;
   transitionOverlay.classList.add('active');
-  setTimeout(() => {
-    const w = ensureWorld();
+
+  try {
+    // Load the selected story pack (script + 3D world + 2D cutscenes) dynamically on demand
+    const minDelay = new Promise((resolve) => setTimeout(resolve, 440));
+    const [storyData, WorldClass, puppetScenes] = await Promise.all([
+      storyEntry.loadStory(),
+      storyEntry.loadWorld(),
+      storyEntry.loadCutscenes ? storyEntry.loadCutscenes() : Promise.resolve({}),
+      minDelay,
+    ]);
+
+    state.story = storyData;
+    state.sceneIndex = 0;
+    preloadStoryCutscenes(storyData);
+    cutscenePlayer.setPuppetScenes(puppetScenes);
+    readerHUD.setPropReactions(storyData.propReactions);
+
+    const w = mountWorldForStory(storyEntry.id, WorldClass);
     state.view = 'reader';
     shelfEl.classList.remove('active');
     readerEl.classList.add('active');
@@ -393,19 +426,23 @@ function openStoryWithTransition(story) {
     w.start();
     if (state.bgmEnabled) soundscape.startBgm();
     goToScene(0, { silentPageTurn: true });
-  }, 440);
-
-  setTimeout(() => {
-    transitionOverlay.classList.remove('active');
-  }, 980);
+  } catch (err) {
+    console.error('Failed to open story pack:', storyEntry.id, err);
+    bookshelf.render();
+  } finally {
+    setTimeout(() => {
+      transitionOverlay.classList.remove('active');
+      isOpeningStory = false;
+    }, 520);
+  }
 }
 
 function goToScene(index, { silentPageTurn = false, immediateCutscene = false } = {}) {
-  if (!state.story) return;
+  if (!state.story || !world) return;
   clearTimeout(autoAdvanceTimer);
   state.isPaused = false;
   soundscape.setPaused(false);
-  if (world) world.setPaused(false);
+  world.setPaused(false);
   firedCueSet = new Set();
   cutsceneDismissedForTurn = false;
   cutsceneOpenedForTurn = false;
@@ -421,8 +458,7 @@ function goToScene(index, { silentPageTurn = false, immediateCutscene = false } 
   }
 
   const sceneCfg = state.story.scenes[clamped];
-  const w = ensureWorld();
-  w.applyScene(sceneCfg, clamped);
+  world.applyScene(sceneCfg, clamped);
   soundscape.setSceneMood(clamped);
 
   const initProgress = immediateCutscene && sceneCfg.cutscene ? sceneCfg.cutscene.triggerAt : 0;

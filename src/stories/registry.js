@@ -1,10 +1,51 @@
-import { threeLittlePigsStory } from './threeLittlePigs.js?v=19';
+// 📚 多故事書架總目錄（極輕量：首頁只載入書封資訊，點開故事才動態載入該故事的 3D 舞台與 2D 動畫！）
+// 每本書支援三種狀態 status：
+//   - 'published'   : 已上架（永久顯示在書架上，所有讀者隨時可點開觀看，如《三隻小豬》）
+//   - 'coming_soon' : 即將推出（書架上顯示封面預告，點擊彈出敬請期待提示）
+//   - 'draft'       : 創作中草稿（一般讀者隱藏不見；你在網址加上 ?preview=1 即可自己預覽測試！）
 
-// 模組化書架故事註冊表：新故事只需依循同樣介面加入陣列即可自動出現在書房書架
+export function isPreviewMode() {
+  if (typeof window === 'undefined') return false;
+  try {
+    return new URLSearchParams(window.location.search).get('preview') === '1';
+  } catch {
+    return false;
+  }
+}
+
 export const STORY_REGISTRY = [
-  threeLittlePigsStory,
+  {
+    id: 'three-little-pigs',
+    status: 'published',
+    available: true,
+    coverPalette: {
+      bg: '#b95339',
+      accent: '#f4d38c',
+      ribbon: '#7c8f4c',
+      spine: '#8d3b26',
+    },
+    title: {
+      yue: '三隻小豬',
+      cmn: '三只小猪',
+      en: 'The Three Little Pigs',
+    },
+    subtitle: {
+      yue: '經典完整版・立體紙雕繪本',
+      cmn: '经典完整版・立体纸雕绘本',
+      en: 'Complete Classic · Papercraft Edition',
+    },
+    blurb: {
+      yue: '忠實呈現經典童話的每一個動人細節，循序感受三兄弟築屋、迎戰大灰狼與星夜團圓的成長故事。',
+      cmn: '忠实呈现经典童话的每一个动人细节，循序感受三兄弟筑屋、迎战大灰狼与星夜团圆的成长故事。',
+      en: 'Experience every beloved beat of the complete classic tale in a hand-painted 3D papercraft countryside.',
+    },
+    loadStory: () => import('./three-little-pigs/story.js?v=20').then((m) => m.threeLittlePigsStory),
+    loadWorld: () => import('./three-little-pigs/world.js?v=20').then((m) => m.ThreeLittlePigsWorld),
+    loadCutscenes: () => import('./three-little-pigs/cutscenes.js?v=20').then((m) => m.PUPPET_SCENES),
+  },
   {
     id: 'cinderella',
+    status: 'coming_soon',
     available: false,
     coverPalette: {
       bg: '#4d658d',
@@ -35,6 +76,7 @@ export const STORY_REGISTRY = [
   },
   {
     id: 'rapunzel',
+    status: 'coming_soon',
     available: false,
     coverPalette: {
       bg: '#7d567c',
@@ -65,6 +107,21 @@ export const STORY_REGISTRY = [
   },
 ];
 
+export function isStoryPlayable(entry) {
+  if (!entry) return false;
+  if (entry.status === 'published') return true;
+  if (entry.status === 'draft' && isPreviewMode()) return true;
+  return Boolean(entry.available && entry.loadStory);
+}
+
+export function getVisibleStories() {
+  const preview = isPreviewMode();
+  return STORY_REGISTRY.filter((entry) => {
+    if (entry.status === 'draft') return preview;
+    return true;
+  });
+}
+
 export const UI_STRINGS = {
   yue: {
     siteTitle: '紙雕童話書房',
@@ -72,6 +129,8 @@ export const UI_STRINGS = {
     shelfHint: '點選一本立體繪本，翻開紙雕童話之旅',
     readNow: '翻開故事',
     comingSoon: '即將推出',
+    draftBadge: '草稿預覽',
+    previewBanner: '✦ 創作者草稿預覽模式（?preview=1）— 僅自己可見未公開故事',
     backToShelf: '返回書架',
     autoPlay: '自動播放',
     manualMode: '手動翻頁',
@@ -101,6 +160,8 @@ export const UI_STRINGS = {
     shelfHint: '点选一本立体绘本，翻开纸雕童话之旅',
     readNow: '翻开故事',
     comingSoon: '即将推出',
+    draftBadge: '草稿预览',
+    previewBanner: '✦ 创作者草稿预览模式（?preview=1）— 仅自己可见未公开故事',
     backToShelf: '返回书架',
     autoPlay: '自动播放',
     manualMode: '手动翻页',
@@ -113,7 +174,7 @@ export const UI_STRINGS = {
     subtitlesOff: '字幕关',
     bilingualOff: '单语字幕',
     bilingualEn: '双语：+EN',
-    bilingualCmn: '双语：+普',
+    bilingualCmn: '双语：+粤',
     bilingualYue: '双语：+粤',
     bgmOn: '配乐开',
     bgmOff: '配乐关',
@@ -122,24 +183,26 @@ export const UI_STRINGS = {
     dragHint: '轻拖画面可微调 3D 纸雕视角・点击发光物件发现惊喜',
     discoveries: '小惊喜',
     close: '知道了',
-    storyFinished: '故事讲完啦・再听一次',
+    storyFinished: '全篇完结・再听一次',
   },
   en: {
     siteTitle: 'Papercraft Fairytale Study',
-    siteSubtitle: 'A Cozy Hand-Painted 3D Pop-Up Storybook World',
-    shelfHint: 'Choose a hardcover pop-up book to unfold your bedtime tale',
-    readNow: 'Open Storybook',
+    siteSubtitle: 'Hand-Painted 3D Pop-Up Storybooks Under Warm Study Light',
+    shelfHint: 'Pick a pop-up storybook to begin your fairytale journey',
+    readNow: 'Open Book',
     comingSoon: 'Coming Soon',
+    draftBadge: 'Draft Preview',
+    previewBanner: '✦ Author Draft Preview (?preview=1) — Unpublished stories visible',
     backToShelf: 'Bookshelf',
-    autoPlay: 'Auto-Play',
+    autoPlay: 'Auto Play',
     manualMode: 'Manual',
     prevPage: 'Prev',
     nextPage: 'Next',
     pause: 'Pause',
     resume: 'Resume',
     replayVoice: 'Replay',
-    subtitlesOn: 'Captions On',
-    subtitlesOff: 'Captions Off',
+    subtitlesOn: 'Subtitles On',
+    subtitlesOff: 'Subtitles Off',
     bilingualOff: 'Single Lang',
     bilingualEn: 'Dual: +EN',
     bilingualCmn: 'Dual: +普',
@@ -148,9 +211,9 @@ export const UI_STRINGS = {
     bgmOff: 'Music Off',
     voiceOn: 'Voice On',
     voiceOff: 'Voice Off',
-    dragHint: 'Drag gently to admire the 3D papercraft · Tap glowing props for surprises',
+    dragHint: 'Drag to orbit 3D papercraft view · Tap glowing props for surprises',
     discoveries: 'Surprises',
-    close: 'Got it',
+    close: 'Got It',
     storyFinished: 'The End · Read Again',
   },
 };

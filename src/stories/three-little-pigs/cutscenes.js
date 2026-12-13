@@ -29,7 +29,7 @@ import {
   drawBrickHouse,
   drawWindGusts,
   drawInhaleLines,
-} from './puppetKit.js?v=9';
+} from '../../ui/puppetKit.js?v=20';
 
 // Shared hand-painted watercolor straw bundle sprite (loaded once for Ch 3 & Ch 6!)
 const SHARED_STRAW_BUNDLE = new Image();

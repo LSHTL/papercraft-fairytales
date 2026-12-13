@@ -1,6 +1,4 @@
-// Ps + Ae 風格 60fps 2D 多層手繪動畫播放器（支援即時 60fps 2D 偶動畫引擎與配音時間軸精準同步）
-import { PUPPET_SCENES } from './puppetCinema.js?v=9';
-
+// Ps + Ae 風格 60fps 2D 多層手繪動畫播放器（支援多故事動態注入各自 60fps 2D 偶動畫引擎與配音時間軸精準同步）
 export class CinematicCutscene {
   constructor(container, { onClose, onReplay, onSelectLang, onTogglePause }) {
     this.container = container;
@@ -12,6 +10,7 @@ export class CinematicCutscene {
     this.active = false;
     this.isPaused = false;
     this.cutscene = null;
+    this.puppetScenes = {};
     this.puppetScene = null;
     this.currentShotIdx = -1;
     this.rafId = null;
@@ -151,6 +150,11 @@ export class CinematicCutscene {
     this.dpr = dpr;
   }
 
+  // Inject the active story's 2D puppet cutscene map when opening a book from the bookshelf
+  setPuppetScenes(scenesMap) {
+    this.puppetScenes = scenesMap || {};
+  }
+
   open(cutscene, { scene, lang, secondaryLang, onShotSfx } = {}) {
     this.cutscene = cutscene;
     this.onShotSfx = onShotSfx || (() => {});
@@ -168,7 +172,7 @@ export class CinematicCutscene {
     }
     this.firedShotSfx.clear();
     this.puppetScene =
-      cutscene.type === 'puppet' && cutscene.sceneKey ? PUPPET_SCENES[cutscene.sceneKey] || null : null;
+      cutscene.type === 'puppet' && cutscene.sceneKey ? this.puppetScenes[cutscene.sceneKey] || null : null;
 
     if (this.puppetScene) {
       this.puppetScene.reset();

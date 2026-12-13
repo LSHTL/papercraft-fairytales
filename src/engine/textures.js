@@ -1,7 +1,7 @@
 import * as THREE from '../../vendor/three.module.min.js';
 
 // Deterministic PRNG so hand-drawn watercolor jitter looks authentic & consistent
-function mulberry32(seed) {
+export function mulberry32(seed) {
   let a = seed >>> 0;
   return function () {
     a |= 0;
@@ -12,7 +12,7 @@ function mulberry32(seed) {
   };
 }
 
-function addPaperGrain(ctx, w, h, strength = 14, seed = 101) {
+export function addPaperGrain(ctx, w, h, strength = 14, seed = 101) {
   const rand = mulberry32(seed);
   const img = ctx.getImageData(0, 0, w, h);
   const data = img.data;
@@ -26,7 +26,7 @@ function addPaperGrain(ctx, w, h, strength = 14, seed = 101) {
   ctx.putImageData(img, 0, 0);
 }
 
-function addWatercolorBlotches(ctx, w, h, colors, count = 28, seed = 7) {
+export function addWatercolorBlotches(ctx, w, h, colors, count = 28, seed = 7) {
   const rand = mulberry32(seed);
   ctx.save();
   for (let i = 0; i < count; i++) {
@@ -45,7 +45,7 @@ function addWatercolorBlotches(ctx, w, h, colors, count = 28, seed = 7) {
   ctx.restore();
 }
 
-function makeTexture(canvas, { repeatX = 1, repeatY = 1, nearest = false } = {}) {
+export function makeTexture(canvas, { repeatX = 1, repeatY = 1, nearest = false } = {}) {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
