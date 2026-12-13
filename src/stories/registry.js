@@ -1,4 +1,4 @@
-import { threeLittlePigsStory } from './threeLittlePigs.js?v=9';
+import { threeLittlePigsStory } from './threeLittlePigs.js?v=19';
 
 // 模組化書架故事註冊表：新故事只需依循同樣介面加入陣列即可自動出現在書房書架
 export const STORY_REGISTRY = [

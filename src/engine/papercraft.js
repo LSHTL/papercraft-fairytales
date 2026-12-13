@@ -386,6 +386,7 @@ export function createPaperCharacter(type, index = 0) {
   root.userData.interactId = interactId;
   front.userData.interactId = interactId;
   back.userData.interactId = interactId;
+  root.userData.base = base;
   root.userData.body = body;
   root.userData.hopPhase = index * 1.4;
   root.userData.targetPos = new THREE.Vector3();

@@ -137,9 +137,9 @@ export const threeLittlePigsStory = {
           type: 'move_pigs',
           speed: 3.4,
           positions: [
-            { x: 2.2, z: 2.2, rotY: 0.25 },
-            { x: 3.8, z: 2.4, rotY: 0.2 },
-            { x: 5.2, z: 1.9, rotY: 0.15 },
+            { x: 2.4, z: 2.28, rotY: 0.22 },
+            { x: 3.8, z: 2.55, rotY: 0.18 },
+            { x: 5.1, z: 2.82, rotY: 0.15 },
           ],
           sfx: 'sparkle',
         },
@@ -177,11 +177,11 @@ export const threeLittlePigsStory = {
         starsOpacity: 0,
       },
       unlockZones: [0, 1],
-      // Pigs start crossing the wooden bridge; Straw House stays FOLDED until Pig 1 builds it!
+      // Pigs start right on top of the arched wooden bridge centerline; Straw House stays FOLDED until Pig 1 builds it!
       startPigPositions: [
-        { x: 5.4, z: 2.3, rotY: 0.15 },
-        { x: 6.4, z: 2.5, rotY: 0.15 },
-        { x: 7.2, z: 2.2, rotY: 0.15 },
+        { x: 5.69, z: 2.70, rotY: 0.15 },
+        { x: 6.95, z: 3.12, rotY: 0.15 },
+        { x: 8.20, z: 3.53, rotY: 0.15 },
       ],
       pigPositions: [
         { x: 12.4, z: 0.9, rotY: -0.1 },

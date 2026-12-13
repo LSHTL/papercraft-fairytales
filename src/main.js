@@ -1,8 +1,8 @@
-import { BookshelfView } from './ui/bookshelf.js?v=9';
-import { ReaderHUD } from './ui/readerHUD.js?v=17';
-import { CinematicCutscene } from './ui/cinematicCutscene.js?v=9';
+import { BookshelfView } from './ui/bookshelf.js?v=19';
+import { ReaderHUD } from './ui/readerHUD.js?v=19';
+import { CinematicCutscene } from './ui/cinematicCutscene.js?v=18';
 import { getActiveSubtitleSegment } from './ui/subtitleSync.js?v=9';
-import { PapercraftWorld } from './engine/world.js?v=17';
+import { PapercraftWorld } from './engine/world.js?v=19';
 import { CozySoundscape } from './audio/soundscape.js?v=17';
 import { VoiceManager } from './audio/voiceManager.js?v=16';
 

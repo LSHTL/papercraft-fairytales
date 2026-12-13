@@ -1,4 +1,4 @@
-import { STORY_REGISTRY, UI_STRINGS } from '../stories/registry.js?v=9';
+import { STORY_REGISTRY, UI_STRINGS } from '../stories/registry.js?v=19';
 
 function getCoverIllustrationSVG(storyId) {
   if (storyId === 'three-little-pigs') {

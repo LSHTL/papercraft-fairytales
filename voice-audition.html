@@ -2,7 +2,7 @@
 <html lang="zh-HK">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>廣東話慈祥講故事聲音試聽室 · 紙雕童話書房</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><text y='50' font-size='48'>🎙️</text></svg>" />
   <style>
@@ -148,6 +148,15 @@
       color: #fffaf0;
       text-decoration: none;
       font-weight: 600;
+    }
+    @media (max-width: 640px) {
+      body {
+        padding: max(20px, env(safe-area-inset-top)) 14px max(40px, env(safe-area-inset-bottom));
+      }
+      h1 { font-size: 21px; }
+      .sub, .script-box { font-size: 13.5px; }
+      .card { padding: 16px; border-radius: 16px; }
+      .voice-title { font-size: 16px; }
     }
   </style>
 </head>

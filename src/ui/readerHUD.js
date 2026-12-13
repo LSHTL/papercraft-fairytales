@@ -1,4 +1,4 @@
-import { UI_STRINGS } from '../stories/registry.js?v=9';
+import { UI_STRINGS } from '../stories/registry.js?v=19';
 
 const PROP_REACTIONS = {
   mom_house: {

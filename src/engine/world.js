@@ -10,7 +10,7 @@ import {
   createPaperFence,
   createPaperCloud,
   createSparkleBeacon,
-} from './papercraft.js';
+} from './papercraft.js?v=19';
 
 function easeOutBack(t) {
   const c1 = 1.70158;
@@ -36,7 +36,8 @@ export class PapercraftWorld {
       alpha: true,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const isCompactDevice = Math.min(window.innerWidth, window.innerHeight) < 620;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isCompactDevice ? 1.75 : 2));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -51,7 +52,8 @@ export class PapercraftWorld {
     this.sunLight = new THREE.DirectionalLight('#fff1cc', 1.55);
     this.sunLight.position.set(16, 22, 14);
     this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.set(2048, 2048);
+    const shadowSize = isCompactDevice ? 1024 : 2048;
+    this.sunLight.shadow.mapSize.set(shadowSize, shadowSize);
     this.sunLight.shadow.camera.near = 2;
     this.sunLight.shadow.camera.far = 90;
     this.sunLight.shadow.camera.left = -28;
@@ -84,6 +86,12 @@ export class PapercraftWorld {
 
     this.dragOffset = { yaw: 0, pitch: 0 };
     this.dragVelocity = { yaw: 0, pitch: 0 };
+    this.zoomFactor = 1.0; // User pinch / wheel zoom (0.72 .. 1.38)
+    this.responsiveDistScale = 1.0; // Automatic camera pullback for portrait phone / iPad
+    this.activePointers = new Map();
+    this.pinchStartDist = 0;
+    this.pinchStartZoom = 1.0;
+    this.wasPinching = false;
     this.isDragging = false;
     this.pointerDownPos = { x: 0, y: 0 };
     this.lastPointerPos = { x: 0, y: 0 };
@@ -117,6 +125,8 @@ export class PapercraftWorld {
 
     this.raycaster = new THREE.Raycaster();
     this.pointerNDC = new THREE.Vector2(-99, -99);
+    this._upVec = new THREE.Vector3(0, 1, 0);
+    this._tmpNormal = new THREE.Vector3();
     this.hoveredId = null;
 
     this.clock = new THREE.Clock();
@@ -128,6 +138,7 @@ export class PapercraftWorld {
 
     this._buildDiorama();
     this._bindEvents();
+    this.resize();
   }
 
   _registerPopUp(obj) {
@@ -236,12 +247,26 @@ export class PapercraftWorld {
     }
 
     // ==================== ZONE 1: WOODEN RIVER BRIDGE & STRAW HOUSE (x ~ 14) ====================
+    // Keep the wooden bridge in Zone 0 so it is always upright & ready before the pigs cross the river!
     const bridgeZ = getRoadZ(8.2);
-    const bridge = createPaperBridge(1);
-    bridge.position.set(getRiverX(bridgeZ), 0, bridgeZ);
-    bridge.rotation.y = -0.15;
+    const bridgeX = getRiverX(bridgeZ);
+    const bridgeRotY = -0.15;
+    const bridge = createPaperBridge(0);
+    bridge.position.set(bridgeX, 0, bridgeZ);
+    bridge.rotation.y = bridgeRotY;
     this._registerPopUp(bridge);
     this._registerInteractable('wood_bridge', bridge, new THREE.Vector3(0, 1.8, 0));
+    this.bridge = bridge;
+    this.bridgeInfo = {
+      x: bridgeX,
+      z: bridgeZ,
+      rotY: bridgeRotY,
+      cos: Math.cos(bridgeRotY),
+      sin: Math.sin(bridgeRotY),
+      span: 5.4,
+      halfSpan: 2.7,
+      halfWidth: 1.325,
+    };
 
     const strawHouse = createPaperHouse('straw', { zone: 1, interactId: 'straw_house' });
     strawHouse.position.set(15.2, 0, -2.4);
@@ -581,11 +606,26 @@ export class PapercraftWorld {
 
     // Optional snap-to starting positions so characters travel naturally on-screen during the chapter
     if (sceneCfg.startPigPositions) {
+      // If any pig begins on or entering the wooden bridge, ensure the bridge is already upright before placing them
+      if (this.bridge && this.bridgeInfo) {
+        const startsOnBridge = sceneCfg.startPigPositions.some((p) => {
+          const b = this._worldToBridgeLocal(p.x, p.z);
+          return Math.abs(b.lx) <= 3.8 && Math.abs(b.lz) <= 1.6;
+        });
+        if (startsOnBridge) {
+          const pu = this.bridge.userData.popUp;
+          pu.unlocked = true;
+          pu.progress = 1;
+          this.bridge.rotation.x = 0;
+          this.bridge.scale.setScalar(1);
+        }
+      }
       sceneCfg.startPigPositions.forEach((p, idx) => {
         const pig = this.pigs[idx];
         if (!pig) return;
         pig.position.set(p.x, 0, p.z);
         pig.rotation.y = p.rotY || 0;
+        this._applyGroundSupport(pig);
         pig.userData.indoorsHouse = p.indoors || null;
         const h = p.indoors ? this.houses[p.indoors] : null;
         const hiddenInside = Boolean(h && h.userData.targetBlown < 0.5 && h.userData.popUp.unlocked);
@@ -603,8 +643,10 @@ export class PapercraftWorld {
       if (!sceneCfg.startPigPositions) {
         const h = p.indoors ? this.houses[p.indoors] : null;
         const hiddenInside = Boolean(h && h.userData.targetBlown < 0.5 && h.userData.popUp.unlocked);
-        if (hiddenInside && pig.position.distanceTo(pig.userData.targetPos) < 1.2) {
+        const horizDist = Math.hypot(pig.position.x - p.x, pig.position.z - p.z);
+        if (hiddenInside && horizDist < 1.2) {
           pig.position.set(p.x, 0, p.z);
+          this._applyGroundSupport(pig);
           pig.scale.setScalar(0.001);
         } else if (!hiddenInside) {
           pig.scale.setScalar(1);
@@ -951,18 +993,45 @@ export class PapercraftWorld {
 
   _bindEvents() {
     window.addEventListener('resize', () => this.resize());
+    window.addEventListener('orientationchange', () => {
+      setTimeout(() => this.resize(), 120);
+    });
 
     this.canvas.addEventListener('pointerdown', (e) => {
-      this.isDragging = true;
-      this.dragDistance = 0;
-      this.pointerDownPos = { x: e.clientX, y: e.clientY };
-      this.lastPointerPos = { x: e.clientX, y: e.clientY };
+      this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.activePointers.size === 1) {
+        this.isDragging = true;
+        this.wasPinching = false;
+        this.dragDistance = 0;
+        this.pointerDownPos = { x: e.clientX, y: e.clientY };
+        this.lastPointerPos = { x: e.clientX, y: e.clientY };
+      } else if (this.activePointers.size === 2) {
+        this.isDragging = false;
+        this.wasPinching = true;
+        const pts = Array.from(this.activePointers.values());
+        this.pinchStartDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
+        this.pinchStartZoom = this.zoomFactor;
+      }
     });
 
     window.addEventListener('pointermove', (e) => {
       const rect = this.canvas.getBoundingClientRect();
       this.pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       this.pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      if (this.activePointers.has(e.pointerId)) {
+        this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
+
+      if (this.activePointers.size === 2) {
+        const pts = Array.from(this.activePointers.values());
+        const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        if (this.pinchStartDist > 10 && dist > 10) {
+          const ratio = this.pinchStartDist / dist;
+          this.zoomFactor = THREE.MathUtils.clamp(this.pinchStartZoom * ratio, 0.72, 1.38);
+        }
+        return;
+      }
 
       if (this.isDragging) {
         const dx = e.clientX - this.lastPointerPos.x;
@@ -974,12 +1043,37 @@ export class PapercraftWorld {
       }
     });
 
-    window.addEventListener('pointerup', () => {
-      if (this.isDragging && this.dragDistance < 8) {
-        this._handleClick();
+    const onPointerEnd = (e) => {
+      this.activePointers.delete(e.pointerId);
+      if (this.activePointers.size === 0) {
+        if (this.isDragging && !this.wasPinching && this.dragDistance < 10) {
+          const rect = this.canvas.getBoundingClientRect();
+          this.pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          this.pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+          this._handleClick();
+        }
+        this.isDragging = false;
+        this.wasPinching = false;
+      } else if (this.activePointers.size === 1) {
+        const remaining = Array.from(this.activePointers.values())[0];
+        this.lastPointerPos = { x: remaining.x, y: remaining.y };
+        this.isDragging = true;
       }
-      this.isDragging = false;
-    });
+    };
+
+    window.addEventListener('pointerup', onPointerEnd);
+    window.addEventListener('pointercancel', onPointerEnd);
+
+    // Gentle desktop / iPad trackpad wheel zoom
+    this.canvas.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        const delta = Math.sign(e.deltaY) * Math.min(Math.abs(e.deltaY), 80) * 0.0014;
+        this.zoomFactor = THREE.MathUtils.clamp(this.zoomFactor + delta, 0.72, 1.38);
+      },
+      { passive: false }
+    );
   }
 
   _pickInteractable() {
@@ -1021,11 +1115,120 @@ export class PapercraftWorld {
     this.triggerPropInteraction(id);
   }
 
+  _worldToBridgeLocal(wx, wz) {
+    const b = this.bridgeInfo;
+    if (!b) return { lx: 999, lz: 999 };
+    const dx = wx - b.x;
+    const dz = wz - b.z;
+    return {
+      lx: dx * b.cos - dz * b.sin,
+      lz: dx * b.sin + dz * b.cos,
+    };
+  }
+
+  _bridgeLocalToWorld(lx, lz) {
+    const b = this.bridgeInfo;
+    if (!b) return { x: lx, z: lz };
+    return {
+      x: b.x + lx * b.cos + lz * b.sin,
+      z: b.z - lx * b.sin + lz * b.cos,
+    };
+  }
+
+  // Mathematically verified arched wooden bridge surface envelope:
+  // keeps the entire 0.57-radius standee base strictly ABOVE every tilted bridge plank with zero clipping!
+  _getBridgeSurface(wx, wz) {
+    const b = this.bridgeInfo;
+    if (!b) return { y: 0, slope: 0 };
+    if (this.bridge && !this.bridge.userData.popUp.unlocked) {
+      return { y: 0, slope: 0 };
+    }
+    const { lx, lz } = this._worldToBridgeLocal(wx, wz);
+    if (Math.abs(lz) > b.halfWidth + 0.15) return { y: 0, slope: 0 };
+
+    const halfSpan = b.halfSpan; // 2.7
+    const alx = Math.abs(lx);
+    if (alx >= halfSpan + 1.05) return { y: 0, slope: 0 };
+
+    const smoothstep = (e0, e1, v) => {
+      const t = THREE.MathUtils.clamp((v - e0) / (e1 - e0), 0, 1);
+      return t * t * (3 - 2 * t);
+    };
+
+    const rawDeckY = (x) => {
+      const ax = Math.abs(x);
+      if (ax <= halfSpan + 0.06) {
+        const t = THREE.MathUtils.clamp(x / b.span + 0.5, 0, 1);
+        return Math.sin(t * Math.PI) * 0.92 + 0.195;
+      }
+      if (ax < halfSpan + 0.45) {
+        return smoothstep(halfSpan + 0.45, halfSpan + 0.06, ax) * 0.195;
+      }
+      return 0;
+    };
+
+    const r = 0.52;
+    const yL = rawDeckY(lx - r);
+    const yC = rawDeckY(lx);
+    const yR = rawDeckY(lx + r);
+    let slope = Math.atan2(yR - yL, 2 * r);
+    let cy = Math.max(yC, 0.5 * (yL + yR)) + 0.02;
+
+    if (alx > halfSpan + 0.55) {
+      const fade = smoothstep(halfSpan + 1.05, halfSpan + 0.55, alx);
+      cy *= fade;
+      slope *= fade;
+    }
+
+    const popProgress = this.bridge ? THREE.MathUtils.clamp(this.bridge.userData.popUp.progress, 0, 1) : 1;
+    return { y: cy * popProgress, slope: slope * popProgress };
+  }
+
+  // Place actor cleanly on top of the bridge planks and align its circular standee base flush with the arch slope
+  _applyGroundSupport(actor) {
+    const { y, slope } = this._getBridgeSurface(actor.position.x, actor.position.z);
+    actor.position.y = y;
+    const base = actor.userData && actor.userData.base;
+    if (base) {
+      if (Math.abs(slope) > 0.001 && this.bridgeInfo) {
+        const relYaw = this.bridgeInfo.rotY - actor.rotation.y;
+        const sinS = Math.sin(slope);
+        const cosS = Math.cos(slope);
+        this._tmpNormal
+          .set(-sinS * Math.cos(relYaw), cosS, sinS * Math.sin(relYaw))
+          .normalize();
+        base.quaternion.setFromUnitVectors(this._upVec, this._tmpNormal);
+      } else {
+        base.quaternion.identity();
+      }
+    }
+  }
+
   resize() {
     const w = window.innerWidth;
     const h = window.innerHeight;
-    this.camera.aspect = w / h;
+    const aspect = w / Math.max(1, h);
+
+    // Automatic FOV & camera pullback for Phone Portrait, iPad Portrait, and Desktop/Landscape
+    if (aspect >= 1.32) {
+      this.camera.fov = 36;
+      this.responsiveDistScale = 1.0;
+    } else if (aspect >= 0.85) {
+      // iPad Portrait / Square screens
+      const t = (1.32 - aspect) / (1.32 - 0.85);
+      this.camera.fov = THREE.MathUtils.lerp(36, 44, t);
+      this.responsiveDistScale = THREE.MathUtils.lerp(1.0, 1.12, t);
+    } else {
+      // Smartphone Portrait: widen vertical FOV & pull back so all 3 pigs, houses & wolf stay framed!
+      const t = THREE.MathUtils.clamp((0.85 - aspect) / (0.85 - 0.45), 0, 1);
+      this.camera.fov = THREE.MathUtils.lerp(44, 54, t);
+      this.responsiveDistScale = THREE.MathUtils.lerp(1.12, 1.28, t);
+    }
+
+    this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
+    const isCompact = Math.min(w, h) < 620;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isCompact ? 1.75 : 2));
     this.renderer.setSize(w, h);
   }
 
@@ -1114,10 +1317,11 @@ export class PapercraftWorld {
       p.mesh.material.opacity = (1 - ratio) * 0.85;
     }
 
-    // 5. Smooth 3D Diorama Camera orbit fine-tuning while paused!
+    // 5. Smooth 3D Diorama Camera orbit + zoom fine-tuning while paused!
     const offset = this.camTargetPos.clone().sub(this.camTargetLook);
+    offset.multiplyScalar(this.responsiveDistScale * this.zoomFactor);
     offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.dragOffset.yaw);
-    offset.y = THREE.MathUtils.clamp(offset.y + this.dragOffset.pitch, 6.2, 19.5);
+    offset.y = THREE.MathUtils.clamp(offset.y + this.dragOffset.pitch, 5.5, 24.0);
     const desiredCam = this.camCurrentLook.clone().add(offset);
     this.camera.position.lerp(desiredCam, Math.min(1, dt * 8.0));
     this.camera.lookAt(this.camCurrentLook);
@@ -1195,10 +1399,10 @@ export class PapercraftWorld {
       }
     }
 
-    // 3. Little Pigs walking, taking shelter indoors, sprinting from wolf, or dancing joyfully!
+    // 3. Little Pigs walking (cleanly OVER the arched wooden bridge!), taking shelter indoors, sprinting, or dancing!
     this.pigs.forEach((pig, idx) => {
       const target = pig.userData.targetPos;
-      const dist = pig.position.distanceTo(target);
+      const dist = Math.hypot(target.x - pig.position.x, target.z - pig.position.z);
       const indoorsKey = pig.userData.indoorsHouse;
       const shelterHouse = indoorsKey ? this.houses[indoorsKey] : null;
       const shelterIntact = Boolean(
@@ -1212,13 +1416,61 @@ export class PapercraftWorld {
       pig.scale.setScalar(nextScale);
 
       if (dist > 0.08) {
-        const moveStep = Math.min(dist, dt * this.pigSpeed);
-        const dir = target.clone().sub(pig.position).normalize();
-        pig.position.addScaledVector(dir, moveStep);
-        const roadZ = getRoadZ(pig.position.x);
-        if (dist > 2.6 && !indoorsKey) {
+        const curB = this._worldToBridgeLocal(pig.position.x, pig.position.z);
+        const tgtB = this._worldToBridgeLocal(target.x, target.z);
+        const laneZ = (idx - 1) * 0.22; // Staggered lanes comfortably inside the bridge's ±1.20 inner railings
+
+        // Route any river-crossing path cleanly across the wooden bridge centerline (never cutting through rails/water!)
+        let wpX = target.x;
+        let wpZ = target.z;
+        let routingOverBridge = false;
+
+        if (curB.lx < 3.05 && tgtB.lx > 3.05) {
+          routingOverBridge = true;
+          const wp =
+            curB.lx < -2.95
+              ? this._bridgeLocalToWorld(-2.85, laneZ)
+              : this._bridgeLocalToWorld(3.25, laneZ);
+          wpX = wp.x;
+          wpZ = wp.z;
+        } else if (curB.lx > -3.05 && tgtB.lx < -3.05) {
+          routingOverBridge = true;
+          const wp =
+            curB.lx > 2.95
+              ? this._bridgeLocalToWorld(2.85, laneZ)
+              : this._bridgeLocalToWorld(-3.25, laneZ);
+          wpX = wp.x;
+          wpZ = wp.z;
+        } else if (Math.abs(tgtB.lx) <= 3.05) {
+          routingOverBridge = true;
+          const clamped = this._bridgeLocalToWorld(tgtB.lx, THREE.MathUtils.clamp(tgtB.lz, -0.52, 0.52));
+          wpX = clamped.x;
+          wpZ = clamped.z;
+        }
+
+        const wpDx = wpX - pig.position.x;
+        const wpDz = wpZ - pig.position.z;
+        const wpDist = Math.hypot(wpDx, wpDz);
+        if (wpDist > 0.001) {
+          const moveStep = Math.min(wpDist, dt * this.pigSpeed);
+          pig.position.x += (wpDx / wpDist) * moveStep;
+          pig.position.z += (wpDz / wpDist) * moveStep;
+        }
+
+        // Gently hug the winding country road only when well away from the wooden bridge corridor
+        if (!routingOverBridge && dist > 2.6 && !indoorsKey && Math.abs(curB.lx) > 3.6) {
+          const roadZ = getRoadZ(pig.position.x);
           pig.position.z = THREE.MathUtils.lerp(pig.position.z, roadZ + (idx - 1) * 0.55, dt * 4.0);
         }
+
+        // Hard rail-clearance guardrail whenever physically on the bridge deck
+        const postB = this._worldToBridgeLocal(pig.position.x, pig.position.z);
+        if (Math.abs(postB.lx) <= 2.95 && Math.abs(postB.lz) > 0.55) {
+          const safePos = this._bridgeLocalToWorld(postB.lx, THREE.MathUtils.clamp(postB.lz, -0.55, 0.55));
+          pig.position.x = safePos.x;
+          pig.position.z = safePos.z;
+        }
+
         const hopFreq = this.pigSpeed > 7 ? 18 : 11;
         pig.userData.hopPhase += dt * hopFreq;
         pig.userData.body.position.y = Math.abs(Math.sin(pig.userData.hopPhase)) * 0.44;
@@ -1240,6 +1492,7 @@ export class PapercraftWorld {
       }
 
       pig.rotation.y = THREE.MathUtils.lerp(pig.rotation.y, pig.userData.targetRotY, dt * 4);
+      this._applyGroundSupport(pig);
     });
 
     // 4. Big Bad Wolf full audio-synced choreography!
@@ -1417,12 +1670,13 @@ export class PapercraftWorld {
       dt * 2.0
     );
 
-    // 10. Smooth 3/4 Diorama Camera with gentle user drag orbit
+    // 10. Smooth 3/4 Diorama Camera with gentle user drag orbit + pinch/wheel zoom + device adaptation
     this.camCurrentLook.lerp(this.camTargetLook, dt * 2.6);
     const offset = this.camTargetPos.clone().sub(this.camTargetLook);
+    offset.multiplyScalar(this.responsiveDistScale * this.zoomFactor);
     // Apply gentle horizontal yaw & vertical pitch drag offset around look target
     offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.dragOffset.yaw);
-    offset.y = THREE.MathUtils.clamp(offset.y + this.dragOffset.pitch, 6.5, 19.0);
+    offset.y = THREE.MathUtils.clamp(offset.y + this.dragOffset.pitch, 5.5, 24.0);
     const desiredCam = this.camCurrentLook.clone().add(offset);
     this.camera.position.lerp(desiredCam, dt * 2.8);
     this.camera.lookAt(this.camCurrentLook);

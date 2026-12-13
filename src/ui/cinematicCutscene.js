@@ -109,8 +109,12 @@ export class CinematicCutscene {
       btn.addEventListener('click', () => this.onSelectLang(btn.dataset.lang));
     });
 
-    window.addEventListener('resize', () => {
+    const handleResize = () => {
       if (this.active) this._resizeCanvas();
+    };
+    window.addEventListener('resize', handleResize);
+    window.addEventListener('orientationchange', () => {
+      setTimeout(handleResize, 120);
     });
   }
 
@@ -138,12 +142,13 @@ export class CinematicCutscene {
 
   _resizeCanvas() {
     const rect = this.els.viewport.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, rect.width <= 768 ? 1.75 : 2);
     this.els.canvas.width = Math.max(2, Math.floor(rect.width * dpr));
     this.els.canvas.height = Math.max(2, Math.floor(rect.height * dpr));
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.viewW = rect.width;
     this.viewH = rect.height;
+    this.dpr = dpr;
   }
 
   open(cutscene, { scene, lang, secondaryLang, onShotSfx } = {}) {
@@ -386,8 +391,43 @@ export class CinematicCutscene {
       if (this.puppetScene) {
         const W = this.viewW || 1280;
         const H = this.viewH || 720;
-        this.ctx.clearRect(0, 0, W, H);
-        this.puppetScene.render(this.ctx, W, H, this.progress, dt, (sfx) => this.onShotSfx(sfx));
+        const ctx = this.ctx;
+        ctx.clearRect(0, 0, W, H);
+
+        // Adaptive framing: on narrow portrait phones/tablets (W/H < 1.22), preserve clean 16:10
+        // widescreen storybook framing inside warm dark-wood study matting so characters never squish or overlap!
+        if (W / H < 1.22) {
+          ctx.fillStyle = '#342216';
+          ctx.fillRect(0, 0, W, H);
+          const stageW = W;
+          const stageH = Math.min(H * 0.72, Math.round(W / 1.5));
+          // Slightly above dead-center so bottom subtitles sit cleanly in the lower dark-wood matting
+          const offsetY = Math.max(12, Math.round((H - stageH) * 0.42));
+          const virtualW = 960;
+          const virtualH = Math.round(virtualW * (stageH / stageW));
+          const scale = stageW / virtualW;
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(0, offsetY, stageW, stageH);
+          ctx.clip();
+          ctx.translate(0, offsetY);
+          ctx.scale(scale, scale);
+          this.puppetScene.render(ctx, virtualW, virtualH, this.progress, dt, (sfx) => this.onShotSfx(sfx));
+          ctx.restore();
+
+          // Subtle warm gold storybook frame border top & bottom
+          ctx.strokeStyle = 'rgba(244, 211, 140, 0.35)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(0, offsetY + 0.5);
+          ctx.lineTo(W, offsetY + 0.5);
+          ctx.moveTo(0, offsetY + stageH - 0.5);
+          ctx.lineTo(W, offsetY + stageH - 0.5);
+          ctx.stroke();
+        } else {
+          this.puppetScene.render(ctx, W, H, this.progress, dt, (sfx) => this.onShotSfx(sfx));
+        }
       } else {
         this._renderEffects(dt);
       }
