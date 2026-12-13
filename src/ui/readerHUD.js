@@ -1,4 +1,4 @@
-import { UI_STRINGS } from '../stories/registry.js?v=20';
+import { UI_STRINGS } from '../stories/registry.js?v=21';
 
 const DEFAULT_PROP_REACTIONS = {
   _default: {

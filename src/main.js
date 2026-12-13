@@ -1,5 +1,5 @@
-import { BookshelfView } from './ui/bookshelf.js?v=20';
-import { ReaderHUD } from './ui/readerHUD.js?v=20';
+import { BookshelfView } from './ui/bookshelf.js?v=21';
+import { ReaderHUD } from './ui/readerHUD.js?v=21';
 import { CinematicCutscene } from './ui/cinematicCutscene.js?v=20';
 import { getActiveSubtitleSegment } from './ui/subtitleSync.js?v=9';
 import { CozySoundscape } from './audio/soundscape.js?v=17';

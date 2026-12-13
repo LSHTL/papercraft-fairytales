@@ -3,3 +3,12 @@ __pycache__/
 *.pyc
 .DS_Store
 node_modules/
+
+# 僅保留在本地創作使用，不上傳至公開 GitHub（讓 GitHub 乾淨只留可觀看的繪本故事網站）
+AGENTS.md
+.agents/
+_新故事模板/
+*/Link/
+voice-audition.html
+assets/audio/audition/
+scripts/

@@ -24,7 +24,7 @@ export const threeLittlePigsStory = {
     cmn: '忠实呈现经典童话的每一个动人细节，循序感受三兄弟筑屋、迎战大灰狼与星夜团圆的成长故事。',
     en: 'Experience every beloved beat of the complete classic tale in a hand-painted 3D papercraft countryside.',
   },
-  audioBasePath: './assets/audio/three-little-pigs',
+  audioBasePath: './三隻小豬/audio',
   propReactions: {
     mom_house: {
       yue: '媽媽的農舍煙囪冒出陣陣溫暖白煙！',

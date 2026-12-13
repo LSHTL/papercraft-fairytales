@@ -29,11 +29,11 @@ import {
   drawBrickHouse,
   drawWindGusts,
   drawInhaleLines,
-} from '../../ui/puppetKit.js?v=20';
+} from '../src/ui/puppetKit.js?v=20';
 
 // Shared hand-painted watercolor straw bundle sprite (loaded once for Ch 3 & Ch 6!)
 const SHARED_STRAW_BUNDLE = new Image();
-SHARED_STRAW_BUNDLE.src = './assets/cutscenes/three-little-pigs/ch3/straw_bundle.png';
+SHARED_STRAW_BUNDLE.src = './三隻小豬/cutscenes_assets/ch3/straw_bundle.png';
 
 function drawStrawBundleImg(ctx, paperPat, w = 104, rot = 0) {
   ctx.save();
