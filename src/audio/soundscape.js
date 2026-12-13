@@ -21,13 +21,31 @@ export class CozySoundscape {
   setPaused(paused) {
     this.isPaused = Boolean(paused);
     if (!this.ctx) return;
+    const now = this.ctx.currentTime;
     if (this.isPaused) {
-      if (this.ctx.state === 'running') {
-        this.ctx.suspend().catch(() => {});
+      // Keep AudioContext running so interactive 3D prop SFX still play while paused,
+      // while smoothly muting BGM and ambient bed!
+      if (this.bgmGain) {
+        this.bgmGain.gain.cancelScheduledValues(now);
+        this.bgmGain.gain.setTargetAtTime(0, now, 0.06);
+      }
+      if (this.ambientGain) {
+        this.ambientGain.gain.cancelScheduledValues(now);
+        this.ambientGain.gain.setTargetAtTime(0, now, 0.06);
       }
     } else {
       if (this.ctx.state === 'suspended') {
         this.ctx.resume().catch(() => {});
+      }
+      if (this.bgmGain) {
+        this.bgmGain.gain.cancelScheduledValues(now);
+        const target = this.bgmEnabled ? (this.isDucked ? 0.105 : 0.24) : 0;
+        this.bgmGain.gain.setTargetAtTime(target, now, 0.2);
+      }
+      if (this.ambientGain) {
+        this.ambientGain.gain.cancelScheduledValues(now);
+        const ambTarget = this.bgmEnabled ? (this.isDucked ? 0.12 : 0.19) : 0;
+        this.ambientGain.gain.setTargetAtTime(ambTarget, now, 0.25);
       }
     }
   }
@@ -74,7 +92,7 @@ export class CozySoundscape {
 
   setBgmEnabled(enabled) {
     this.bgmEnabled = enabled;
-    if (!this.ctx || !this.bgmGain) return;
+    if (!this.ctx || !this.bgmGain || this.isPaused) return;
     const now = this.ctx.currentTime;
     const target = enabled ? (this.isDucked ? 0.11 : 0.24) : 0;
     this.bgmGain.gain.cancelScheduledValues(now);
@@ -87,7 +105,7 @@ export class CozySoundscape {
 
   setNarrationDucking(ducked) {
     this.isDucked = ducked;
-    if (!this.ctx || !this.bgmGain || !this.bgmEnabled) return;
+    if (!this.ctx || !this.bgmGain || !this.bgmEnabled || this.isPaused) return;
     const now = this.ctx.currentTime;
     // Broadcast-drama ducking: music gently tucks under the storyteller's voice, then blooms warmly in pauses!
     this.bgmGain.gain.cancelScheduledValues(now);
@@ -145,7 +163,7 @@ export class CozySoundscape {
     const midiToFreq = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
     const scheduleStep = () => {
-      if (!this.ctx || this.ctx.state !== 'running') return;
+      if (!this.ctx || this.ctx.state !== 'running' || this.isPaused) return;
       const now = this.ctx.currentTime;
       const set = motifs[this.sceneMood] || motifs.meadow;
       const idx = this.step % set.melody.length;
@@ -201,7 +219,7 @@ export class CozySoundscape {
 
     // Gentle broadcast-drama environmental details (morning birds, hearth crackles, night crickets!)
     this.ambientTimer = setInterval(() => {
-      if (!this.ctx || this.ctx.state !== 'running' || !this.bgmEnabled) return;
+      if (!this.ctx || this.ctx.state !== 'running' || !this.bgmEnabled || this.isPaused) return;
       const now = this.ctx.currentTime;
       if (this.sceneMood === 'meadow' && Math.random() < 0.38) {
         // Soft distant pastoral songbird chirp

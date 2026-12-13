@@ -1,10 +1,10 @@
 import { BookshelfView } from './ui/bookshelf.js?v=9';
-import { ReaderHUD } from './ui/readerHUD.js?v=9';
+import { ReaderHUD } from './ui/readerHUD.js?v=17';
 import { CinematicCutscene } from './ui/cinematicCutscene.js?v=9';
 import { getActiveSubtitleSegment } from './ui/subtitleSync.js?v=9';
-import { PapercraftWorld } from './engine/world.js?v=9';
-import { CozySoundscape } from './audio/soundscape.js?v=12';
-import { VoiceManager } from './audio/voiceManager.js?v=13';
+import { PapercraftWorld } from './engine/world.js?v=17';
+import { CozySoundscape } from './audio/soundscape.js?v=17';
+import { VoiceManager } from './audio/voiceManager.js?v=16';
 
 const state = {
   view: 'bookshelf', // 'bookshelf' | 'reader'
@@ -353,9 +353,6 @@ const readerHUD = new ReaderHUD(hudEl, {
   onToggleCaptions: () => {
     state.showCaptions = !state.showCaptions;
     readerHUD.update(state);
-  },
-  onWatchCutscene: () => {
-    goToScene(state.sceneIndex, { silentPageTurn: true, immediateCutscene: true });
   },
   onPrev: () => {
     if (state.sceneIndex > 0) {

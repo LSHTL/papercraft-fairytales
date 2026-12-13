@@ -34,7 +34,18 @@ os.makedirs(CHAPTER_OUT, exist_ok=True)
 
 # Option 5 persistent voice ID (Warm Healing HK Sister Storyteller)
 DEFAULT_VOICE_ID = "voice_rlsz5q2kr8zu"
-DEFAULT_MODEL = "gemini-3.8-flash-lite-tts"
+DEFAULT_MODEL = "gemini-3.8-flash-tts"
+
+PRO_VOICE_SPEC = {
+    "display_name": "Warm Clear HK Big Sister Pro",
+    "prompt": (
+        "A warm, gentle, poised young Hong Kong woman in her mid-to-late 20s speaking "
+        "crisp, standard, authentic Hong Kong Cantonese with crystal-clear articulation "
+        "and zero Mandarin accent, with a smooth, comforting medium-warm timbre like a "
+        "beloved Hong Kong children's radio storyteller, delivering stories with tender "
+        "clarity and lively fairy-tale warmth."
+    ),
+}
 
 PRON_NOTE = "standard, crisp, authentic Hong Kong Cantonese"
 
@@ -110,32 +121,32 @@ AUDITION_BEATS = [
     ),
 ]
 
-# Full 10-chapter Hong Kong Cantonese scripts (every word phonetically audited; subtitles stay formal written Chinese)
+# Full 10-chapter Hong Kong Cantonese scripts (every word phonetically audited against CUHK Lexi-Can; subtitles stay formal written Chinese)
 CHAPTER_SCRIPTS = {
     "scene_0": [
-        ("lively_warm", "從前，喺一個陽光暖笠笠嘅山谷入面，有一間好溫馨嘅小農舍，住咗豬媽媽同佢三個可愛嘅仔仔。"),
+        ("lively_warm", "從前，喺一個陽光暖笠笠嘅山谷入面，有一間好溫暖嘅小農舍，住咗豬媽媽同佢三個可愛嘅仔仔。"),
         ("lively_warm", "<short pause> 三隻小豬雖然一齊長大，但係性格各有不同："),
-        ("pig_up",      "豬大哥最鍾意玩耍同偷懶休息，樣樣嘢都想越輕鬆越好； <short pause> 豬二哥活潑好動，做嘢成日急急腳；"),
+        ("pig_up",      "豬大哥最鍾意周圍玩同埋偷懶，樣樣嘢都想越輕鬆越好； <short pause> 豬二哥活潑好動，做嘢成日急急腳；"),
         ("tender",      "<short pause> 只有最細嘅豬三弟，生性踏實又細心，無論做咩嘢，都肯一步一腳印咁慢慢做好。"),
     ],
     "scene_1": [
         ("lively_warm", "日子一日一日咁過去，三隻小豬慢慢大個仔喇，原本間小農舍，再都住唔落四口人。"),
         ("tender",      "<short pause> 呢日一早，豬媽媽溫柔咁摸住三個仔嘅頭，笑住話："),
-        ("mom",         "「乖仔呀，你哋已經大個喇，係時候出去見識下外邊嘅世界，自己起一間穩陣嘅屋企啦。 <short pause> 記住呀，無論做咩嘢都要用心，仲一定要小心森林入面隻大 fui 狼！」"),
+        ("mom",         "「乖仔呀，你哋已經大個喇，係時候出去見識下外邊嘅世界，自己起一間穩陣嘅屋企啦。 <short pause> 記住呀，無論做咩嘢都要用心，仲一定要小心森林入面隻大 fooi 狼！」"),
         ("lively_warm", "<short pause> 三隻小豬背起小包袱，依依不捨咁同媽媽揮手講再見，踏上通去山谷深處嘅田園小路。"),
     ],
     "scene_2": [
         ("lively_warm", "三隻小豬行過清澈小溪上面嘅拱形小木橋，嚟到一片金黃燦爛嘅麥田。"),
         ("lively_warm", "<short pause> 豬大哥一眼見到成地乾爽又軟綿綿嘅稻草，雙眼即刻發光，開心咁話："),
         ("pig_up",      "「用稻草起屋又輕便又省力，一個上晝就搞掂啦！」"),
-        ("climax",      "<short pause> 說完，佢動作好快咁紮起一把把稻草，草草搭起咗一間金黃色嘅稻草屋。"),
+        ("climax",      "<short pause> 講完之後，佢動作好快咁紮起一把把稻草，草草搭起咗一間金黃色嘅稻草屋。"),
         ("lively_warm", "<short pause> 望住啱啱搭好嘅屋仔，豬大哥得意洋洋咁攤喺草地度曬太陽、小睡一陣， <short pause> 早就將媽媽嘅叮嚀，拋諸腦後喇。"),
     ],
     "scene_3": [
         ("lively_warm", "豬二哥同豬三弟繼續向前行，行入咗一片散發住松木清香嘅樹林。"),
         ("lively_warm", "<short pause> 豬二哥執起地上面嘅樹枝同圓木，興沖沖咁話："),
         ("pig_up",      "「稻草屋太單薄啦！我用木頭起屋，肯定穩陣好多，而且一樣好快就起好！」"),
-        ("climax",      "<short pause> 佢拎起鎚仔，叮叮噹噹咁敲咗成日，果然搭出一間睇落好精緻嘅小木屋。"),
+        ("climax",      "<short pause> 佢拎起鎚仔，叮叮噹噹咁敲打咗成日，果然搭出一間睇落好精緻嘅小木屋。"),
         ("lively_warm", "<short pause> 間屋一完工，豬二哥就急不及待咁拉埋大哥一齊唱歌跳舞，仲笑三弟做嘢太慢添。"),
     ],
     "scene_4": [
@@ -153,10 +164,10 @@ CHAPTER_SCRIPTS = {
         ("climax",      "<breath> 只聽見「呼——！」一聲大風捲過，輕飄飄嘅稻草屋即刻散成漫天草碎！ <short pause> 豬大哥嚇到拔足狂奔，一路衝去搵二哥幫手。"),
     ],
     "scene_6": [
-        ("suspense",    "豬大哥喘晒大氣咁衝入木頭屋、啱啱閂實道門，大 fui 狼就追到門口喇。佢大大力拍門嗌："),
+        ("suspense",    "豬大哥喘晒大氣咁衝入木頭屋、啱啱閂實道門，大 fooi 狼就追到門口喇。佢大大力拍門嗌："),
         ("wolf",        "「小豬，小豬，快啲開門俾我入嚟！」"),
         ("pig_fear",    "兩隻小豬緊緊抱住一齊答佢：「唔得，唔得！我哋先唔會上當，點都唔會俾你入嚟！」"),
-        ("wolf",        "<short pause> 大 fui 狼脹起塊面，再深深吸一口氣：「咁我就用力吹氣，連呢間木頭屋都吹倒佢！」"),
+        ("wolf",        "<short pause> 大 fooi 狼脹起塊面，再深深吸一口氣：「咁我就用力吹氣，連呢間木頭屋都吹倒佢！」"),
         ("climax",      "<breath> 呼——呼——！一陣猛烈大風吹埋嚟，木板同樹枝喺風入面係咁搖，跟住啪嗒啪嗒咁散晒落地下！ <short pause> 兩隻小豬嚇到六神無主，唯有拼命沿住山路，跑去三弟間紅磚屋。"),
     ],
     "scene_7": [
@@ -171,13 +182,13 @@ CHAPTER_SCRIPTS = {
     "scene_8": [
         ("suspense",    "吹唔倒紅磚屋嘅大 fooi 狼非常唔甘心，眼珠一轉，望見屋頂上面個高大煙囪， <short pause> 就鬼鬼祟祟爬上屋頂，諗住由煙囪滑入屋企。"),
         ("lively_warm", "<short pause> 聰明嘅豬三弟一聽到屋頂傳嚟沙沙聲，即刻睇穿大 fooi 狼嘅詭計！佢好鎮定咁叫兩位哥哥一齊加柴生火，喺壁爐度煲起一大鍋滾辣辣嘅熱水。"),
-        ("climax",      "<short pause> 正當大 fooi 狼得意洋洋咁滑落煙囪嗰陣，一股滾燙熱蒸汽「嘭」一聲衝上嚟！ <short pause> 燙到大 fooi 狼大叫一聲，成隻彈返出煙囪，夾住尾巴逃入森林深處，以後都唔敢再返嚟喇！"),
+        ("climax",      "<short pause> 正當大 fooi 狼得意洋洋咁滑落煙囪嗰陣，一股滾燙熱蒸汽「嘭」一聲衝上嚟！ <short pause> 燙到大 fooi 狼大叫一聲，成隻跳返出煙囪，夾住尾巴逃入森林深處，以後都唔敢再返嚟喇！"),
     ],
     "scene_9": [
         ("lullaby",     "危險終於過去喇，溫柔嘅夜幕慢慢蓋住成個山谷。 <short pause> 滿天星星輕輕眨下眼，彎彎嘅紙月亮掛喺夜空，紅磚屋嘅窗戶透出暖融融嘅橘黃燈光。"),
-        ("tender",      "<short pause> 屋入面壁爐燒得劈啪作響，三隻小豬圍埋一齊飲住熱辣辣嘅濃湯、享用溫馨嘅晚餐。"),
+        ("tender",      "<short pause> 屋入面壁爐燒得劈啪作響，三隻小豬圍埋一齊飲住熱辣辣嘅濃湯、享用溫暖又豐富嘅晚餐。"),
         ("tender",      "<short pause> 豬大哥同豬二哥真心多謝三弟，亦都終於明白腳踏實地嘅重要，約定聽日開始唔再偷懶，要跟三弟一齊用心起返穩陣嘅屋企。"),
-        ("lullaby",     "<short pause> 喺呢個靜謐溫馨嘅童話夜晚，願你都有一個安穩甜美嘅好夢。 <short pause> 晚安。"),
+        ("lullaby",     "<short pause> 喺呢個靜謐溫暖嘅童話夜晚，願你都有一個安穩甜美嘅好夢。 <short pause> 晚安。"),
     ],
 }
 
@@ -256,13 +267,53 @@ def convert_wav(in_wav, out_m4a):
     print(f"[OK] m4a -> {out_m4a}", flush=True)
 
 
+def get_or_create_voice(api_key, model, voice_cache_path):
+    if voice_cache_path and os.path.exists(voice_cache_path):
+        with open(voice_cache_path, "r", encoding="utf-8") as f:
+            cached = json.load(f)
+        if cached.get("voice_id"):
+            print(f"[INFO] Reusing cached voice_id={cached['voice_id']}", flush=True)
+            return cached["voice_id"]
+    last_err = None
+    for lang in ("yue-Hant-HK", "yue-HK", "zh-HK", None):
+        vobj = {
+            "model": model,
+            "type": "prompted",
+            "display_name": PRO_VOICE_SPEC["display_name"],
+            "gender": "female",
+            "prompted": {"input": PRO_VOICE_SPEC["prompt"]},
+        }
+        if lang:
+            vobj["language_code"] = lang
+        try:
+            res = http_json(
+                "https://generativelanguage.googleapis.com/v1beta/voices",
+                api_key,
+                {"store": True, "voice": vobj},
+                timeout=90,
+            )
+            vid = res["id"]
+            print(f"[OK] Created voice_id={vid} (lang={lang}, model={model})", flush=True)
+            if voice_cache_path:
+                os.makedirs(os.path.dirname(voice_cache_path), exist_ok=True)
+                with open(voice_cache_path, "w", encoding="utf-8") as f:
+                    json.dump({"voice_id": vid, "model": model, "lang": lang, **PRO_VOICE_SPEC}, f, ensure_ascii=False, indent=2)
+            return vid
+        except Exception as e:
+            last_err = e
+            print(f"[INFO] CreateVoice lang={lang} failed: {e}", flush=True)
+    raise RuntimeError(f"Failed to create voice: {last_err}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--mode", choices=["audition", "chapters", "convert"], required=True)
     ap.add_argument("--target", choices=["audition", "chapters"], default="audition")
     ap.add_argument("--wav-dir", required=True)
     ap.add_argument("--voice-id", default=DEFAULT_VOICE_ID)
+    ap.add_argument("--voice-cache", default="")
     ap.add_argument("--model", default=DEFAULT_MODEL)
+    ap.add_argument("--fallback-model", default="")
     ap.add_argument("--only", default="")
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--pace", type=int, default=8)
@@ -286,13 +337,16 @@ def main():
     if not api_key:
         raise SystemExit("Missing GEMINI_API_KEY")
 
+    voice_id = get_or_create_voice(api_key, args.model, args.voice_cache) if args.voice_cache else args.voice_id
+
     if args.mode == "audition":
         out_wav = os.path.join(args.wav_dir, "gemini_5x6.wav")
-        print(f"[SYNTH] audition fusion (model={args.model}, voice={args.voice_id})...", flush=True)
-        synthesize_beats(api_key, args.model, args.voice_id, AUDITION_BEATS, out_wav)
+        print(f"[SYNTH] audition fusion (model={args.model}, voice={voice_id})...", flush=True)
+        synthesize_beats(api_key, args.model, voice_id, AUDITION_BEATS, out_wav)
     elif args.mode == "chapters":
         only = set(x.strip() for x in args.only.split(",") if x.strip())
         done = 0
+        active_model = args.model
         for sid, beats in CHAPTER_SCRIPTS.items():
             if only and sid not in only:
                 continue
@@ -303,8 +357,16 @@ def main():
             if done > 0 and args.pace > 0:
                 print(f"[WAIT] Pacing {args.pace}s...", flush=True)
                 time.sleep(args.pace)
-            print(f"[SYNTH] {sid} (model={args.model}, voice={args.voice_id})...", flush=True)
-            synthesize_beats(api_key, args.model, args.voice_id, beats, out_wav)
+            print(f"[SYNTH] {sid} (model={active_model}, voice={voice_id})...", flush=True)
+            try:
+                synthesize_beats(api_key, active_model, voice_id, beats, out_wav)
+            except Exception as e:
+                if args.fallback_model and active_model != args.fallback_model and "HTTP 429" in str(e):
+                    print(f"[INFO] {active_model} daily quota reached, switching to {args.fallback_model}...", flush=True)
+                    active_model = args.fallback_model
+                    synthesize_beats(api_key, active_model, voice_id, beats, out_wav)
+                else:
+                    raise
             done += 1
 
 

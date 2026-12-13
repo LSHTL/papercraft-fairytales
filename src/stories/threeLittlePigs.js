@@ -56,7 +56,7 @@ export const threeLittlePigsStory = {
       cutscene: {
         type: 'puppet',
         sceneKey: 'ch1_valley_morning',
-        triggerAt: 0.46,
+        triggerAt: 0.44,
         endAt: 0.74,
         title: {
           yue: '第一章・三兄弟迥異的性格',
@@ -193,7 +193,7 @@ export const threeLittlePigsStory = {
       cutscene: {
         type: 'puppet',
         sceneKey: 'ch3_straw_build',
-        triggerAt: 0.54,
+        triggerAt: 0.52,
         endAt: 0.80,
         title: {
           yue: '第三章・豬大哥用稻草起房子',
@@ -302,7 +302,7 @@ export const threeLittlePigsStory = {
         type: 'puppet',
         sceneKey: 'ch4_stick_build',
         triggerAt: 0.55,
-        endAt: 0.83,
+        endAt: 0.82,
         title: {
           yue: '第四章・豬二哥敲敲打打蓋木屋',
           cmn: '第四章・猪二哥敲敲打打盖木屋',
@@ -377,7 +377,7 @@ export const threeLittlePigsStory = {
         type: 'puppet',
         sceneKey: 'ch5_brick_build',
         triggerAt: 0.31,
-        endAt: 0.57,
+        endAt: 0.56,
         title: {
           yue: '第五章・豬三弟一磚一瓦砌紅磚屋',
           cmn: '第五章・猪小弟一砖一瓦砌红砖屋',
@@ -454,8 +454,8 @@ export const threeLittlePigsStory = {
       cutscene: {
         type: 'puppet',
         sceneKey: 'ch6_wolf_straw',
-        triggerAt: 0.64,
-        endAt: 0.84,
+        triggerAt: 0.67,
+        endAt: 0.87,
         title: {
           yue: '第六章・呼呼大風吹倒稻草屋',
           cmn: '第六章・呼呼大风吹倒稻草屋',
@@ -468,10 +468,10 @@ export const threeLittlePigsStory = {
       },
       cues: [
         { at: 0.16, type: 'wolf_cue', state: 'at_straw', sfx: 'knock' },
-        { at: 0.64, type: 'wolf_cue', state: 'blowing_straw', sfx: 'wolf_blow', shakeHouse: { key: 'straw', intensity: 0.24, duration: 1.8 } },
-        { at: 0.77, type: 'collapse_house', house: 'straw', sfx: 'collapse' },
+        { at: 0.67, type: 'wolf_cue', state: 'blowing_straw', sfx: 'wolf_blow', shakeHouse: { key: 'straw', intensity: 0.24, duration: 1.8 } },
+        { at: 0.80, type: 'collapse_house', house: 'straw', sfx: 'collapse' },
         {
-          at: 0.84,
+          at: 0.89,
           type: 'move_pigs',
           speed: 9.8,
           positions: [
@@ -528,7 +528,7 @@ export const threeLittlePigsStory = {
       cutscene: {
         type: 'puppet',
         sceneKey: 'ch7_wolf_stick',
-        triggerAt: 0.62,
+        triggerAt: 0.61,
         endAt: 0.82,
         title: {
           yue: '第七章・狂風吹散小木屋',
@@ -542,10 +542,10 @@ export const threeLittlePigsStory = {
       },
       cues: [
         { at: 0.15, type: 'wolf_cue', state: 'at_stick', sfx: 'knock' },
-        { at: 0.62, type: 'wolf_cue', state: 'blowing_stick', sfx: 'wolf_blow', shakeHouse: { key: 'stick', intensity: 0.26, duration: 1.9 } },
+        { at: 0.61, type: 'wolf_cue', state: 'blowing_stick', sfx: 'wolf_blow', shakeHouse: { key: 'stick', intensity: 0.26, duration: 1.9 } },
         { at: 0.76, type: 'collapse_house', house: 'stick', sfx: 'collapse' },
         {
-          at: 0.83,
+          at: 0.84,
           type: 'move_pigs',
           speed: 10.2,
           positions: [
@@ -604,8 +604,8 @@ export const threeLittlePigsStory = {
       cutscene: {
         type: 'puppet',
         sceneKey: 'ch8_wolf_brick',
-        triggerAt: 0.56,
-        endAt: 0.78,
+        triggerAt: 0.62,
+        endAt: 0.82,
         title: {
           yue: '第八章・紅磚屋紋絲不動',
           cmn: '第八章・红砖屋纹丝不动',
@@ -617,9 +617,9 @@ export const threeLittlePigsStory = {
         ],
       },
       cues: [
-        { at: 0.19, type: 'wolf_cue', state: 'at_brick', sfx: 'knock' },
-        { at: 0.55, type: 'wolf_cue', state: 'blowing_brick', sfx: 'wolf_blow', shakeHouse: { key: 'brick', intensity: 0.045, duration: 1.5 } },
-        { at: 0.77, type: 'wolf_cue', state: 'dizzy', sfx: 'dizzy' },
+        { at: 0.17, type: 'wolf_cue', state: 'at_brick', sfx: 'knock' },
+        { at: 0.62, type: 'wolf_cue', state: 'blowing_brick', sfx: 'wolf_blow', shakeHouse: { key: 'brick', intensity: 0.045, duration: 1.5 } },
+        { at: 0.86, type: 'wolf_cue', state: 'dizzy', sfx: 'dizzy' },
       ],
       subtitle: {
         yue: '三弟連忙打開厚重的橡木門讓兩位哥哥進屋，隨即穩穩拴緊大門。不多久，大灰狼便氣勢洶洶地追到紅磚屋前，以為這次同樣勝券在握。他敲門喊道：「小豬，小豬，快讓我進去！」豬三弟沉著冷靜地回答：「休想！這間紅磚屋堅固無比，我們絕不會開門！」大灰狼憤怒地猛吸一口氣，脹紅了臉拼盡全力猛吹：「呼——呼——呼——！」然而，紅磚屋堅固得宛如山石，連一片屋瓦也沒有動搖；反倒把大灰狼自己吹得頭暈眼花、氣喘如牛，怎麼吹都無計可施！',
@@ -669,8 +669,8 @@ export const threeLittlePigsStory = {
       cutscene: {
         type: 'puppet',
         sceneKey: 'ch9_chimney_steam',
-        triggerAt: 0.58,
-        endAt: 0.83,
+        triggerAt: 0.65,
+        endAt: 0.86,
         title: {
           yue: '第九章・煙囪熱蒸汽大反擊',
           cmn: '第九章・烟囱热蒸汽大反击',
@@ -682,12 +682,12 @@ export const threeLittlePigsStory = {
         ],
       },
       cues: [
-        { at: 0.20, type: 'wolf_cue', state: 'climbing_chimney', sfx: 'knock' },
-        { at: 0.48, type: 'warm_smoke', target: 'brick_boiling', windowGlow: 1.35 },
-        { at: 0.65, type: 'wolf_cue', state: 'steam_blast', sfx: 'steam_pop' },
-        { at: 0.81, type: 'wolf_cue', state: 'fleeing_forest', dancePigs: [0, 1, 2] },
+        { at: 0.18, type: 'wolf_cue', state: 'climbing_chimney', sfx: 'knock' },
+        { at: 0.50, type: 'warm_smoke', target: 'brick_boiling', windowGlow: 1.35 },
+        { at: 0.73, type: 'wolf_cue', state: 'steam_blast', sfx: 'steam_pop' },
+        { at: 0.86, type: 'wolf_cue', state: 'fleeing_forest', dancePigs: [0, 1, 2] },
         {
-          at: 0.82,
+          at: 0.87,
           type: 'move_pigs',
           speed: 6.5,
           dancePigs: [0, 1, 2],
@@ -741,8 +741,8 @@ export const threeLittlePigsStory = {
       cutscene: {
         type: 'puppet',
         sceneKey: 'ch10_starry_reunion',
-        triggerAt: 0.34,
-        endAt: 0.56,
+        triggerAt: 0.27,
+        endAt: 0.47,
         title: {
           yue: '第十章・星夜暖湯與溫馨團圓',
           cmn: '第十章・星夜暖汤与温馨团圆',
@@ -754,8 +754,8 @@ export const threeLittlePigsStory = {
         ],
       },
       cues: [
-        { at: 0.36, type: 'warm_smoke', target: 'brick', sfx: 'sparkle' },
-        { at: 0.56, type: 'celebrate_pigs', dancePigs: [0, 1, 2] },
+        { at: 0.28, type: 'warm_smoke', target: 'brick', sfx: 'sparkle' },
+        { at: 0.48, type: 'celebrate_pigs', dancePigs: [0, 1, 2] },
         { at: 0.84, type: 'starlight_shower', sfx: 'sparkle' },
       ],
       subtitle: {

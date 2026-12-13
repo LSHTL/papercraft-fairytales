@@ -96,7 +96,7 @@ export class VoiceManager {
     }
     const token = ++this.playToken;
     const ext = lang === 'yue' ? 'm4a' : 'mp3';
-    const url = `${audioBasePath}/${lang}/${sceneId}.${ext}?v=13`;
+    const url = `${audioBasePath}/${lang}/${sceneId}.${ext}?v=16`;
     const fallbackMp3 = `${audioBasePath}/${lang}/${sceneId}.mp3`;
     let triedMp3Fallback = ext === 'mp3';
 

@@ -137,7 +137,6 @@ export class ReaderHUD {
               <span class="wave-bar"></span>
             </div>
             <div class="folio-toggles">
-              <button type="button" class="mini-pill cinema-trigger-btn" id="btnWatchCutscene" style="display:none;">🎬 <span id="lblWatchCutscene">欣賞本章動畫</span></button>
               <button type="button" class="mini-pill" id="btnBilingual"></button>
               <button type="button" class="mini-pill" id="btnToggleCaptions"></button>
             </div>
@@ -177,8 +176,6 @@ export class ReaderHUD {
       toast: this.container.querySelector('#discoveryToast'),
       folio: this.container.querySelector('#subtitleFolio'),
       speaking: this.container.querySelector('#speakingIndicator'),
-      btnCutscene: this.container.querySelector('#btnWatchCutscene'),
-      lblCutscene: this.container.querySelector('#lblWatchCutscene'),
       btnBilingual: this.container.querySelector('#btnBilingual'),
       btnToggleCaptions: this.container.querySelector('#btnToggleCaptions'),
       textWrap: this.container.querySelector('#folioTextWrap'),
@@ -200,7 +197,6 @@ export class ReaderHUD {
     this.els.voice.addEventListener('click', () => this.cb.onToggleVoice());
     this.els.btnBilingual.addEventListener('click', () => this.cb.onCycleBilingual());
     this.els.btnToggleCaptions.addEventListener('click', () => this.cb.onToggleCaptions());
-    this.els.btnCutscene.addEventListener('click', () => this.cb.onWatchCutscene && this.cb.onWatchCutscene());
     this.els.btnPrev.addEventListener('click', () => this.cb.onPrev());
     this.els.btnNext.addEventListener('click', () => this.cb.onNext());
     this.els.btnPause.addEventListener('click', () => this.cb.onTogglePause && this.cb.onTogglePause());
@@ -266,15 +262,6 @@ export class ReaderHUD {
     // Captions & bilingual mode
     this.els.folio.classList.toggle('captions-collapsed', !showCaptions);
     this.els.btnToggleCaptions.textContent = showCaptions ? t.subtitlesOn : t.subtitlesOff;
-
-    // Show theatrical anime cutscene button on chapters that include an immersive cutscene
-    if (scene.cutscene) {
-      this.els.btnCutscene.style.display = 'inline-flex';
-      this.els.lblCutscene.textContent =
-        lang === 'en' ? 'Watch Anime Cutscene' : lang === 'cmn' ? '欣赏本章动画' : '欣賞本章動畫';
-    } else {
-      this.els.btnCutscene.style.display = 'none';
-    }
 
     let biLabel = t.bilingualOff;
     if (secondaryLang === 'en') biLabel = t.bilingualEn;

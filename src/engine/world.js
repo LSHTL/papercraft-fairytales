@@ -968,8 +968,8 @@ export class PapercraftWorld {
         const dx = e.clientX - this.lastPointerPos.x;
         const dy = e.clientY - this.lastPointerPos.y;
         this.dragDistance += Math.hypot(dx, dy);
-        this.dragOffset.yaw = THREE.MathUtils.clamp(this.dragOffset.yaw - dx * 0.0042, -0.42, 0.42);
-        this.dragOffset.pitch = THREE.MathUtils.clamp(this.dragOffset.pitch + dy * 0.015, -2.2, 2.8);
+        this.dragOffset.yaw = THREE.MathUtils.clamp(this.dragOffset.yaw - dx * 0.0042, -0.58, 0.58);
+        this.dragOffset.pitch = THREE.MathUtils.clamp(this.dragOffset.pitch + dy * 0.015, -2.6, 3.2);
         this.lastPointerPos = { x: e.clientX, y: e.clientY };
       }
     });
@@ -1045,15 +1045,82 @@ export class PapercraftWorld {
     const tick = () => {
       if (!this.running) return;
       this.rafId = requestAnimationFrame(tick);
-      if (this.paused) {
-        this.clock.getDelta();
-        return;
-      }
       const dt = Math.min(this.clock.getDelta(), 0.05);
-      this._update(dt);
+      if (this.paused) {
+        this._updatePaused(dt);
+      } else {
+        this._update(dt);
+      }
       this.renderer.render(this.scene, this.camera);
     };
     tick();
+  }
+
+  // While story playback is paused, freeze narrative choreography (pigs walking, wolf cues, clouds, house folding)
+  // while keeping 3D camera orbit fine-tuning AND interactive prop click/hover/bounce/sparkle responses fully alive!
+  _updatePaused(dt) {
+    // 1. Hover picking & cursor feedback
+    const hovered = !this.isDragging ? this._pickInteractable() : null;
+    if (hovered !== this.hoveredId) {
+      this.hoveredId = hovered;
+      this.canvas.style.cursor = hovered ? 'pointer' : this.isDragging ? 'grabbing' : 'grab';
+    } else if (this.isDragging && this.canvas.style.cursor !== 'grabbing') {
+      this.canvas.style.cursor = 'grabbing';
+    }
+
+    // 2. Clicked pig bounce & spin response (without moving story position!)
+    for (const pig of this.pigs) {
+      if (pig.userData.bounceBoost > 0) {
+        pig.userData.bounceBoost = Math.max(0, pig.userData.bounceBoost - dt * 2.4);
+        pig.userData.body.position.y = Math.sin(pig.userData.bounceBoost * Math.PI) * 0.9;
+        pig.userData.body.rotation.y = Math.sin(pig.userData.bounceBoost * Math.PI * 2) * 0.65;
+      } else if (Math.abs(pig.userData.body.rotation.y) > 0.002) {
+        pig.userData.body.rotation.y = THREE.MathUtils.lerp(pig.userData.body.rotation.y, 0, dt * 8);
+      }
+    }
+
+    // 3. Clicked prop bounce & hover scale response
+    for (const [id, entry] of this.interactableObjects.entries()) {
+      if (entry.bounce > 0) {
+        entry.bounce = Math.max(0, entry.bounce - dt * 2.4);
+        const pulse = 1 + Math.sin(entry.bounce * Math.PI * 2) * 0.16 * entry.bounce;
+        entry.obj.scale.set(pulse, 1 + Math.sin(entry.bounce * Math.PI) * 0.18, pulse);
+      } else if (this.hoveredId === id && entry.obj.userData.popUp?.progress === 1) {
+        entry.obj.scale.setScalar(1.05);
+      } else if (entry.obj.userData.popUp?.progress === 1 && Math.abs(entry.obj.scale.x - 1) > 0.002) {
+        const s = THREE.MathUtils.lerp(entry.obj.scale.x, 1, dt * 10);
+        entry.obj.scale.setScalar(s);
+      }
+    }
+
+    // 4. Interaction particle bursts (sparkles / hay / smoke from prop taps)
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.life += dt;
+      if (p.life >= p.maxLife) {
+        this.scene.remove(p.mesh);
+        p.mesh.geometry.dispose();
+        p.mesh.material.dispose();
+        this.particles.splice(i, 1);
+        continue;
+      }
+      const ratio = p.life / p.maxLife;
+      p.mesh.position.addScaledVector(p.vel, dt);
+      p.vel.y -= dt * (p.grow < 0 ? 3.2 : 0.15);
+      p.mesh.rotation.x += p.spin * dt;
+      p.mesh.rotation.z += p.spin * 0.7 * dt;
+      const sc = Math.max(0.05, 1 + p.grow * ratio);
+      p.mesh.scale.setScalar(sc);
+      p.mesh.material.opacity = (1 - ratio) * 0.85;
+    }
+
+    // 5. Smooth 3D Diorama Camera orbit fine-tuning while paused!
+    const offset = this.camTargetPos.clone().sub(this.camTargetLook);
+    offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.dragOffset.yaw);
+    offset.y = THREE.MathUtils.clamp(offset.y + this.dragOffset.pitch, 6.2, 19.5);
+    const desiredCam = this.camCurrentLook.clone().add(offset);
+    this.camera.position.lerp(desiredCam, Math.min(1, dt * 8.0));
+    this.camera.lookAt(this.camCurrentLook);
   }
 
   stop() {
