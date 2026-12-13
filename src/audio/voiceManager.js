@@ -13,6 +13,9 @@ export class VoiceManager {
     this.fallbackStartMs = 0;
     this.fallbackDurationMs = 15000;
     this.hasEnded = false;
+    this.isPaused = false;
+    this.pausedAtMs = 0;
+    this.accumulatedPauseMs = 0;
   }
 
   setEnabled(enabled) {
@@ -22,10 +25,53 @@ export class VoiceManager {
     }
   }
 
+  pause() {
+    if (this.isPaused || this.hasEnded) return;
+    this.isPaused = true;
+    this.pausedAtMs = performance.now();
+    try {
+      if (this.audio) {
+        this.audio.pause();
+      }
+    } catch (_) {}
+    if ('speechSynthesis' in window) {
+      try {
+        if (window.speechSynthesis.speaking) {
+          window.speechSynthesis.pause();
+        }
+      } catch (_) {}
+    }
+    this.onSpeakingChange(false);
+  }
+
+  resume() {
+    if (!this.isPaused) return;
+    this.isPaused = false;
+    this.accumulatedPauseMs += Math.max(0, performance.now() - this.pausedAtMs);
+    this.pausedAtMs = 0;
+    if (this.hasEnded || !this.voiceEnabled) return;
+
+    if (this.usingAudioFile && this.audio && this.audio.src) {
+      const p = this.audio.play();
+      this.onSpeakingChange(true);
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {});
+      }
+    } else if ('speechSynthesis' in window && window.speechSynthesis.paused) {
+      try {
+        window.speechSynthesis.resume();
+        this.onSpeakingChange(true);
+      } catch (_) {}
+    }
+  }
+
   stop() {
     this.playToken++;
     this.usingAudioFile = false;
     this.hasEnded = false;
+    this.isPaused = false;
+    this.pausedAtMs = 0;
+    this.accumulatedPauseMs = 0;
     try {
       this.audio.pause();
       this.audio.currentTime = 0;
@@ -49,7 +95,10 @@ export class VoiceManager {
       return;
     }
     const token = ++this.playToken;
-    const url = `${audioBasePath}/${lang}/${sceneId}.mp3`;
+    const ext = lang === 'yue' ? 'm4a' : 'mp3';
+    const url = `${audioBasePath}/${lang}/${sceneId}.${ext}?v=13`;
+    const fallbackMp3 = `${audioBasePath}/${lang}/${sceneId}.mp3`;
+    let triedMp3Fallback = ext === 'mp3';
 
     this.usingAudioFile = true;
     this.audio.src = url;
@@ -64,6 +113,13 @@ export class VoiceManager {
 
     this.audio.onerror = () => {
       if (token !== this.playToken) return;
+      if (!triedMp3Fallback) {
+        triedMp3Fallback = true;
+        this.audio.src = fallbackMp3;
+        const p2 = this.audio.play();
+        if (p2 && typeof p2.catch === 'function') p2.catch(() => {});
+        return;
+      }
       this.usingAudioFile = false;
       this._speakFallback(fallbackText, lang, token);
     };
@@ -71,13 +127,39 @@ export class VoiceManager {
     const playPromise = this.audio.play();
     if (playPromise && typeof playPromise.then === 'function') {
       this.onSpeakingChange(true);
-      playPromise.catch(() => {
-        if (token !== this.playToken) return;
-        this.usingAudioFile = false;
-        this._speakFallback(fallbackText, lang, token);
-      });
+      playPromise
+        .then(() => {
+          if (token !== this.playToken || this.isPaused) {
+            this.audio.pause();
+            this.onSpeakingChange(false);
+          }
+        })
+        .catch(() => {
+          if (token !== this.playToken || this.isPaused) return;
+          this.usingAudioFile = false;
+          this._speakFallback(fallbackText, lang, token);
+        });
     } else {
       this.onSpeakingChange(true);
+    }
+  }
+
+  // Seek audio or virtual timer to a normalized progress [0..1] (used when jumping directly to a cutscene highlight)
+  seekToProgress(normProgress) {
+    const p = Math.max(0, Math.min(0.95, normProgress));
+    this.fallbackStartMs = performance.now() - p * this.fallbackDurationMs;
+    this.accumulatedPauseMs = 0;
+    if (this.usingAudioFile && this.audio) {
+      const applySeek = () => {
+        if (Number.isFinite(this.audio.duration) && this.audio.duration > 0.5) {
+          this.audio.currentTime = p * this.audio.duration;
+        }
+      };
+      if (this.audio.readyState >= 1) {
+        applySeek();
+      } else {
+        this.audio.addEventListener('loadedmetadata', applySeek, { once: true });
+      }
     }
   }
 
@@ -94,7 +176,8 @@ export class VoiceManager {
       return Math.max(0, Math.min(1, this.audio.currentTime / this.audio.duration));
     }
     // Smooth virtual narration clock when muted, loading metadata, or using Web Speech fallback
-    const elapsed = Math.max(0, performance.now() - this.fallbackStartMs);
+    const now = this.isPaused ? this.pausedAtMs : performance.now();
+    const elapsed = Math.max(0, now - this.fallbackStartMs - this.accumulatedPauseMs);
     return Math.max(0, Math.min(1, elapsed / this.fallbackDurationMs));
   }
 

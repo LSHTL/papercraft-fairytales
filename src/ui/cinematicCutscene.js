@@ -1,14 +1,18 @@
-// 《無職轉生》Studio Bind 電影感沉浸式動畫播放器
-// 支援多鏡頭運鏡（Ken Burns / 仰拍 / 微抖動）、60fps 丁達爾聖光與飄舞稻草粒子合成層、膠片微呼吸與配音時間軸同步
+// Ps + Ae 風格 60fps 2D 多層手繪動畫播放器（支援即時 60fps 2D 偶動畫引擎與配音時間軸精準同步）
+import { PUPPET_SCENES } from './puppetCinema.js?v=9';
+
 export class CinematicCutscene {
-  constructor(container, { onClose, onReplay, onSelectLang }) {
+  constructor(container, { onClose, onReplay, onSelectLang, onTogglePause }) {
     this.container = container;
     this.onClose = onClose || (() => {});
     this.onReplay = onReplay || (() => {});
     this.onSelectLang = onSelectLang || (() => {});
+    this.onTogglePause = onTogglePause || (() => {});
 
     this.active = false;
+    this.isPaused = false;
     this.cutscene = null;
+    this.puppetScene = null;
     this.currentShotIdx = -1;
     this.rafId = null;
     this.clockStart = 0;
@@ -17,6 +21,9 @@ export class CinematicCutscene {
     this.progress = 0;
     this.flashAlpha = 0;
     this.particles = [];
+    this.smokePuffs = [];
+    this.smokeTimer = 0;
+    this.propImage = null;
     this.shotEls = [];
     this.firedShotSfx = new Set();
 
@@ -29,7 +36,7 @@ export class CinematicCutscene {
       <div class="cinema-shell" id="cinemaShell">
         <div class="cinema-bar cinema-bar-top">
           <div class="cinema-title-wrap">
-            <span class="cinema-tag">✦ ANIME CUTSCENE</span>
+            <span class="cinema-tag">✦ 紙雕繪本動畫</span>
             <span class="cinema-title" id="cinemaTitle"></span>
           </div>
           <div class="cinema-controls">
@@ -38,6 +45,7 @@ export class CinematicCutscene {
               <button type="button" class="lang-pill" data-lang="cmn">普</button>
               <button type="button" class="lang-pill" data-lang="en">EN</button>
             </div>
+            <button type="button" class="cinema-btn" id="btnCinemaPause"><span id="iconCinemaPause">⏸</span> <span id="lblCinemaPause">暫停</span></button>
             <button type="button" class="cinema-btn" id="btnCinemaReplay">↻ <span id="lblCinemaReplay">重播動畫</span></button>
             <button type="button" class="cinema-btn primary" id="btnCinemaClose">✕ <span id="lblCinemaClose">返回 3D 紙雕</span></button>
           </div>
@@ -49,16 +57,16 @@ export class CinematicCutscene {
           <div class="cinema-film-grade" aria-hidden="true"></div>
           <div class="cinema-sun-flash" id="cinemaSunFlash" aria-hidden="true"></div>
           <div class="cinema-shot-caption" id="cinemaShotCaption"></div>
-        </div>
 
-        <div class="cinema-bar cinema-bar-bottom">
-          <div class="cinema-subtitles">
-            <p class="cinema-sub-primary" id="cinemaSubPrimary"></p>
-            <p class="cinema-sub-secondary" id="cinemaSubSecondary"></p>
-          </div>
-          <div class="cinema-timeline">
-            <div class="cinema-timeline-fill" id="cinemaTimelineFill"></div>
-            <div class="cinema-shot-ticks" id="cinemaShotTicks"></div>
+          <div class="cinema-bar-bottom">
+            <div class="cinema-subtitles">
+              <p class="cinema-sub-primary" id="cinemaSubPrimary"></p>
+              <p class="cinema-sub-secondary" id="cinemaSubSecondary"></p>
+            </div>
+            <div class="cinema-timeline">
+              <div class="cinema-timeline-fill" id="cinemaTimelineFill"></div>
+              <div class="cinema-shot-ticks" id="cinemaShotTicks"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -76,6 +84,9 @@ export class CinematicCutscene {
       subSecondary: this.container.querySelector('#cinemaSubSecondary'),
       timelineFill: this.container.querySelector('#cinemaTimelineFill'),
       shotTicks: this.container.querySelector('#cinemaShotTicks'),
+      btnPause: this.container.querySelector('#btnCinemaPause'),
+      iconPause: this.container.querySelector('#iconCinemaPause'),
+      lblPause: this.container.querySelector('#lblCinemaPause'),
       btnReplay: this.container.querySelector('#btnCinemaReplay'),
       btnClose: this.container.querySelector('#btnCinemaClose'),
       lblReplay: this.container.querySelector('#lblCinemaReplay'),
@@ -84,6 +95,9 @@ export class CinematicCutscene {
 
     this.ctx = this.els.canvas.getContext('2d');
 
+    this.els.btnPause.addEventListener('click', () => {
+      this.onTogglePause();
+    });
     this.els.btnClose.addEventListener('click', () => {
       this.close();
       this.onClose();
@@ -139,24 +153,47 @@ export class CinematicCutscene {
     this.currentShotIdx = -1;
     this.progress = 0;
     this.elapsed = 0;
+    this.smokePuffs = [];
+    this.smokeTimer = 0;
+    this.propImage = null;
+    if (cutscene.propImg) {
+      const pi = new Image();
+      pi.src = cutscene.propImg;
+      this.propImage = pi;
+    }
     this.firedShotSfx.clear();
+    this.puppetScene =
+      cutscene.type === 'puppet' && cutscene.sceneKey ? PUPPET_SCENES[cutscene.sceneKey] || null : null;
 
-    // Build shot DOM layers
-    this.els.stage.innerHTML = cutscene.shots
-      .map(
-        (shot, idx) => `
-        <div class="cinema-shot" data-shot-idx="${idx}">
-          <img src="${shot.img}" alt="Cutscene shot ${idx + 1}" decoding="async" />
-        </div>`
-      )
-      .join('');
-    this.shotEls = Array.from(this.els.stage.querySelectorAll('.cinema-shot'));
+    if (this.puppetScene) {
+      this.puppetScene.reset();
+      this.els.stage.innerHTML = '';
+      this.els.stage.style.display = 'none';
+      this.shotEls = [];
+      const beats = cutscene.beats || [];
+      this.els.shotTicks.innerHTML = beats
+        .slice(1)
+        .map((b) => `<span class="cinema-tick" style="left:${(b.from * 100).toFixed(1)}%"></span>`)
+        .join('');
+    } else {
+      this.els.stage.style.display = 'block';
+      // Build shot DOM layers
+      this.els.stage.innerHTML = (cutscene.shots || [])
+        .map(
+          (shot, idx) => `
+          <div class="cinema-shot" data-shot-idx="${idx}">
+            <img src="${shot.img}" alt="Cutscene shot ${idx + 1}" decoding="async" />
+          </div>`
+        )
+        .join('');
+      this.shotEls = Array.from(this.els.stage.querySelectorAll('.cinema-shot'));
 
-    // Build timeline shot dividers
-    this.els.shotTicks.innerHTML = cutscene.shots
-      .slice(1)
-      .map((shot) => `<span class="cinema-tick" style="left:${(shot.from * 100).toFixed(1)}%"></span>`)
-      .join('');
+      // Build timeline shot dividers
+      this.els.shotTicks.innerHTML = (cutscene.shots || [])
+        .slice(1)
+        .map((shot) => `<span class="cinema-tick" style="left:${(shot.from * 100).toFixed(1)}%"></span>`)
+        .join('');
+    }
 
     this.updateText({ scene, lang, secondaryLang });
 
@@ -169,8 +206,9 @@ export class CinematicCutscene {
   updateText({ scene, lang, secondaryLang }) {
     if (!this.cutscene) return;
     this.els.title.textContent = this.cutscene.title[lang] || this.cutscene.title.yue;
-    this.els.lblReplay.textContent = lang === 'en' ? 'Replay Anime' : lang === 'cmn' ? '重播动画' : '重播動畫';
+    this.els.lblReplay.textContent = lang === 'en' ? 'Replay' : lang === 'cmn' ? '重播动画' : '重播動畫';
     this.els.lblClose.textContent = lang === 'en' ? 'Back to 3D' : lang === 'cmn' ? '返回 3D 纸雕' : '返回 3D 紙雕';
+    this._syncPauseButton(lang);
 
     this.container.querySelectorAll('.lang-pill').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.lang === lang);
@@ -190,10 +228,43 @@ export class CinematicCutscene {
     this._updateShotCaption();
   }
 
+  setLiveSubtitle(primaryText, secondaryText = '') {
+    if (this.els.subPrimary.textContent !== primaryText) {
+      this.els.subPrimary.textContent = primaryText || '';
+    }
+    if (secondaryText) {
+      if (this.els.subSecondary.textContent !== secondaryText) {
+        this.els.subSecondary.textContent = secondaryText;
+      }
+      this.els.subSecondary.style.display = 'block';
+    } else {
+      this.els.subSecondary.style.display = 'none';
+    }
+  }
+
+  _syncPauseButton(lang) {
+    const l = lang || this.activeLang || 'yue';
+    if (this.isPaused) {
+      this.els.iconPause.textContent = '▶';
+      this.els.lblPause.textContent = l === 'en' ? 'Resume' : l === 'cmn' ? '继续' : '繼續';
+    } else {
+      this.els.iconPause.textContent = '⏸';
+      this.els.lblPause.textContent = l === 'en' ? 'Pause' : l === 'cmn' ? '暂停' : '暫停';
+    }
+    this.els.btnPause.classList.toggle('is-paused', this.isPaused);
+  }
+
+  setPaused(paused) {
+    this.isPaused = Boolean(paused);
+    this.lastTime = performance.now();
+    this._syncPauseButton(this.activeLang);
+  }
+
   _updateShotCaption() {
     if (!this.cutscene || this.currentShotIdx < 0) return;
-    const shot = this.cutscene.shots[this.currentShotIdx];
-    const cap = shot && shot.caption && shot.caption[this.activeLang || 'yue'];
+    const list = this.puppetScene ? this.cutscene.beats || [] : this.cutscene.shots || [];
+    const item = list[this.currentShotIdx];
+    const cap = item && item.caption && item.caption[this.activeLang || 'yue'];
     if (cap) {
       this.els.shotCaption.textContent = cap;
       this.els.shotCaption.classList.add('visible');
@@ -208,7 +279,23 @@ export class CinematicCutscene {
     this.progress = p;
     this.els.timelineFill.style.width = `${(p * 100).toFixed(2)}%`;
 
-    const shots = this.cutscene.shots;
+    if (this.puppetScene) {
+      const beats = this.cutscene.beats || [];
+      let beatIdx = Math.max(0, beats.length - 1);
+      for (let i = 0; i < beats.length; i++) {
+        if (p >= beats[i].from && p < beats[i].to) {
+          beatIdx = i;
+          break;
+        }
+      }
+      if (beatIdx !== this.currentShotIdx) {
+        this.currentShotIdx = beatIdx;
+        this._updateShotCaption();
+      }
+      return;
+    }
+
+    const shots = this.cutscene.shots || [];
     let activeIdx = shots.length - 1;
     for (let i = 0; i < shots.length; i++) {
       if (p >= shots[i].from && p < shots[i].to) {
@@ -251,16 +338,22 @@ export class CinematicCutscene {
       let ty = s0.y + (s1.y - s0.y) * ease;
       const rot = s0.rot + (s1.rot - s0.rot) * ease;
 
-      // Subtle analog film-weave + energetic sakuga shake during active building shots
+      // Subtle hand-drawn paper breathe + cheerful rhythmic trotting bounce during active building shots
       const weaveX = Math.sin(this.elapsed * 3.1) * 0.08;
       const weaveY = Math.cos(this.elapsed * 2.4) * 0.08;
+      const trotBounceY =
+        shot.effect === 'straw_action'
+          ? -Math.abs(Math.sin(this.elapsed * 7.2)) * 0.65
+          : shot.effect === 'roof_build'
+            ? Math.sin(this.elapsed * 5.6) * 0.38
+            : 0;
       const actionShake =
         shot.effect === 'straw_action' || shot.effect === 'roof_build'
-          ? Math.sin(this.elapsed * 22) * 0.12
+          ? Math.sin(this.elapsed * 16) * 0.14
           : 0;
 
       tx += weaveX + actionShake;
-      ty += weaveY;
+      ty += weaveY + trotBounceY;
 
       const img = shotEl.querySelector('img');
       if (img) {
@@ -283,10 +376,21 @@ export class CinematicCutscene {
     const frame = (now) => {
       if (!this.active) return;
       this.rafId = requestAnimationFrame(frame);
+      if (this.isPaused) {
+        this.lastTime = now;
+        return;
+      }
       const dt = Math.min(0.05, (now - this.lastTime) / 1000);
       this.lastTime = now;
       this.elapsed += dt;
-      this._renderEffects(dt);
+      if (this.puppetScene) {
+        const W = this.viewW || 1280;
+        const H = this.viewH || 720;
+        this.ctx.clearRect(0, 0, W, H);
+        this.puppetScene.render(this.ctx, W, H, this.progress, dt, (sfx) => this.onShotSfx(sfx));
+      } else {
+        this._renderEffects(dt);
+      }
     };
     this.rafId = requestAnimationFrame(frame);
   }
@@ -380,14 +484,14 @@ export class CinematicCutscene {
       }
     }
 
-    // 4. Subtle Anime Breeze Speed-Arcs during active straw-building shots
+    // 4. Subtle Hand-Drawn Breeze Arcs & Playful Hand-Painted Straw Bundle Toss during straw_action
     if (isAction) {
       ctx.save();
-      ctx.strokeStyle = 'rgba(255, 248, 222, 0.28)';
-      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = 'rgba(255, 248, 222, 0.32)';
+      ctx.lineWidth = 1.8;
       ctx.lineCap = 'round';
       for (let i = 0; i < 6; i++) {
-        const t = ((this.elapsed * 0.9 + i * 0.31) % 1);
+        const t = (this.elapsed * 0.95 + i * 0.31) % 1;
         const sx = t * W * 1.15 - W * 0.1;
         const sy = H * (0.2 + ((i * 0.17) % 0.65));
         const len = 55 + (i % 3) * 35;
@@ -397,6 +501,59 @@ export class CinematicCutscene {
         ctx.stroke();
       }
       ctx.restore();
+
+      // Genuine hand-painted watercolor straw bundle gracefully tossing across frame!
+      if (mode === 'straw_action' && this.propImage && this.propImage.complete && this.propImage.naturalWidth > 0) {
+        const arc = (this.elapsed * 0.62) % 1;
+        const bx = W * (0.14 + arc * 0.72);
+        const by = H * (0.76 - Math.sin(arc * Math.PI) * 0.44);
+        const bw = Math.min(185, W * 0.145);
+        const bh = bw * (this.propImage.naturalHeight / this.propImage.naturalWidth);
+        const fade = Math.sin(arc * Math.PI);
+        ctx.save();
+        ctx.translate(bx, by);
+        ctx.rotate(-0.35 + arc * 1.35);
+        ctx.globalAlpha = Math.min(0.92, fade * 1.35);
+        ctx.shadowColor = 'rgba(74, 48, 24, 0.25)';
+        ctx.shadowBlur = 12;
+        ctx.shadowOffsetY = 6;
+        ctx.drawImage(this.propImage, -bw * 0.5, -bh * 0.5, bw, bh);
+        ctx.restore();
+      }
+    }
+
+    // 4b. Soft Hand-Painted Watercolor Chimney Smoke Puffs during cottage_reveal
+    if (shot && shot.chimney) {
+      this.smokeTimer += dt;
+      if (this.smokeTimer > 0.38) {
+        this.smokeTimer = 0;
+        this.smokePuffs.push({
+          x: shot.chimney.x * W + (Math.random() - 0.5) * 14,
+          y: shot.chimney.y * H,
+          vx: 14 + Math.random() * 18,
+          vy: -26 - Math.random() * 18,
+          r: 12 + Math.random() * 10,
+          life: 1.0,
+        });
+      }
+    }
+    for (let i = this.smokePuffs.length - 1; i >= 0; i--) {
+      const sp = this.smokePuffs[i];
+      sp.x += sp.vx * dt;
+      sp.y += sp.vy * dt;
+      sp.r += 14 * dt;
+      sp.life -= 0.42 * dt;
+      if (sp.life <= 0) {
+        this.smokePuffs.splice(i, 1);
+        continue;
+      }
+      const sg = ctx.createRadialGradient(sp.x, sp.y, sp.r * 0.15, sp.x, sp.y, sp.r);
+      sg.addColorStop(0, `rgba(255, 251, 240, ${(sp.life * 0.48).toFixed(2)})`);
+      sg.addColorStop(1, 'rgba(255, 248, 232, 0)');
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     // 5. Golden sunlight cross-cut flash fade

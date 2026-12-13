@@ -1,4 +1,4 @@
-import { threeLittlePigsStory } from './threeLittlePigs.js';
+import { threeLittlePigsStory } from './threeLittlePigs.js?v=9';
 
 // 模組化書架故事註冊表：新故事只需依循同樣介面加入陣列即可自動出現在書房書架
 export const STORY_REGISTRY = [
@@ -77,6 +77,8 @@ export const UI_STRINGS = {
     manualMode: '手動翻頁',
     prevPage: '上一頁',
     nextPage: '下一頁',
+    pause: '暫停',
+    resume: '繼續',
     replayVoice: '重播配音',
     subtitlesOn: '字幕開',
     subtitlesOff: '字幕關',
@@ -104,6 +106,8 @@ export const UI_STRINGS = {
     manualMode: '手动翻页',
     prevPage: '上一页',
     nextPage: '下一页',
+    pause: '暂停',
+    resume: '继续',
     replayVoice: '重播配音',
     subtitlesOn: '字幕开',
     subtitlesOff: '字幕关',
@@ -131,6 +135,8 @@ export const UI_STRINGS = {
     manualMode: 'Manual',
     prevPage: 'Prev',
     nextPage: 'Next',
+    pause: 'Pause',
+    resume: 'Resume',
     replayVoice: 'Replay',
     subtitlesOn: 'Captions On',
     subtitlesOff: 'Captions Off',

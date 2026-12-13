@@ -58,23 +58,23 @@ SCENES = [
     {
         "id": "scene_5",
         "rate": "-3%",
-        "yue": "黃昏嘅時候，山谷染上一層淡淡嘅暮色，一隻餓到肚仔咕咕叫嘅大灰狼由樹林入面溜咗出嚟。佢聞住味嚟到稻草屋門口，拍門大叫：「小豬，小豬，快啲開門俾我入嚟！」豬大哥嚇到腳軟，即刻大聲回佢：「唔得，唔得，摸下我下巴啲鬚都唔俾你入嚟！」大灰狼陰陰嘴笑：「咁我就吸大啖氣、用力一吹，將你間屋吹冧！」只聽見「呼——！」一聲大風捲過，輕飄飄嘅稻草屋即刻散成漫天草碎！豬大哥嚇到拔足狂奔，一路衝去搵二哥幫手。",
-        "cmn": "黄昏时分，山谷染上一层淡淡的暮色，一只饥肠辘辘的大灰狼从树林里溜了出来。他循着气味来到稻草屋前，敲着门喊道：「小猪，小猪，快开门让我进去！」猪大哥吓得双腿发抖，连忙回喊：「不行，不行，摸摸我下巴上的胡须也不让你进！」大灰狼冷笑一声说：「那我就吸足一口气、用力一吹，把你的房子吹倒！」只听见「呼——！」的一声狂风大作，轻飘飘的稻草屋瞬间散成漫天草屑！猪大哥吓得拔腿就跑，一路狂奔去投靠二哥。",
-        "en":  "As twilight painted the valley in dusty rose, a hungry Big Bad Wolf crept out of the woods. Catching the scent of pig, he knocked loudly at the straw cottage: Little pig, little pig, let me come in! Trembling inside, the eldest pig cried back: No, no, not by the hair on my chinny chin chin! The wolf grinned: Then I’ll huff, and I’ll puff, and I’ll blow your house in! With one mighty WHOOSH, the fragile straw cottage tumbled flat like paper, and the frightened eldest pig dashed down the road toward his brother’s cabin.",
+        "yue": "黃昏嘅時候，山谷染上一層淡淡嘅暮色，一隻餓到肚仔咕咕叫嘅大灰狼由樹林入面溜咗出嚟。佢聞住味嚟到稻草屋門口，拍門大叫：「小豬，小豬，快啲開門俾我入嚟！」豬大哥嚇到腳軟，即刻大聲回佢：「唔得，唔得！你係壞心腸嘅大灰狼，我點都唔會開門俾你㗎！」大灰狼陰陰嘴笑：「咁我就吸大啖氣、用力一吹，將你間屋吹冧！」只聽見「呼——！」一聲大風捲過，輕飄飄嘅稻草屋即刻散成漫天草碎！豬大哥嚇到拔足狂奔，一路衝去搵二哥幫手。",
+        "cmn": "黄昏时分，山谷染上一层淡淡的暮色，一只饥肠辘辘的大灰狼从树林里溜了出来。他循着气味来到稻草屋前，敲着门喊道：「小猪，小猪，快开门让我进去！」猪大哥吓得双腿发抖，连忙回喊：「不行，不行！你是狡猾的大灰狼，我绝对不会开门给你！」大灰狼冷笑一声说：「那我就吸足一口气、用力一吹，把你的房子吹倒！」只听见「呼——！」的一声狂风大作，轻飘飘的稻草屋瞬间散成漫天草屑！猪大哥吓得拔腿就跑，一路狂奔去投靠二哥。",
+        "en":  "As twilight painted the valley in dusty rose, a hungry Big Bad Wolf crept out of the woods. Catching the scent of pig, he knocked loudly at the straw cottage: Little pig, little pig, let me come in! Trembling inside, the eldest pig cried back: No, no! You are the sneaky Big Bad Wolf, I will never open the door for you! The wolf grinned: Then I’ll huff, and I’ll puff, and I’ll blow your house in! With one mighty WHOOSH, the fragile straw cottage tumbled flat like paper, and the frightened eldest pig dashed down the road toward his brother’s cabin.",
     },
     {
         "id": "scene_6",
         "rate": "-3%",
-        "yue": "豬大哥喘晒大氣咁匿入木頭屋、啱啱閂實道門，大灰狼就追到門口喇。佢大大力拍門嗌：「小豬，小豬，快啲開門俾我入嚟！」兩隻小豬攬實一齊答佢：「唔得，唔得，摸下我下巴啲鬚都唔俾你入嚟！」大灰狼脹起塊面，吸一大啖更深嘅氣：「咁我就吸氣、吹氣，連呢間木頭屋都吹冧佢！」呼——呼——！一陣猛烈大風吹埋嚟，木板同樹枝喺風入面係咁搖，跟住啪嗒啪嗒咁冧晒落地下！兩隻小豬嚇到六神無主，唯有拼命沿住山路跑去三弟間紅磚屋。",
-        "cmn": "猪大哥气喘吁吁地躲进木头屋、刚锁上门闩，大灰狼就紧追而至。他重重敲门喊道：「小猪，小猪，快开门让我进去！」两只小猪紧紧抱在一起回答：「不行，不行，摸摸我下巴上的胡须也不让你进！」大灰狼鼓起腮帮子，吸足一口更深的大气：「那我就吸气、吹气，把这间木头屋也吹倒！」呼——呼——！一阵猛烈狂风袭来，木板与树枝在风中剧烈摇晃，随即啪嗒啪嗒地坍塌在地！两只小猪惊慌失措，只能拼命沿着山路逃往三弟的红砖屋。",
-        "en":  "Hardly had the eldest brother bolted the stick cabin’s door when the wolf came pounding up the path. Little pigs, little pigs, let me come in! he bellowed. Huddled close together, both brothers shouted: No, no, not by the hair on our chinny chin chins! Puffing his cheeks twice as wide, the wolf roared: Then I’ll huff, and I’ll puff, and I’ll blow your house in! Whoosh, WHOOSH! The wooden planks rattled and crashed flat upon the moss, sending both terrified pigs racing up the hillside to their youngest brother’s brick home.",
+        "yue": "豬大哥喘晒大氣咁匿入木頭屋、啱啱閂實道門，大灰狼就追到門口喇。佢大大力拍門嗌：「小豬，小豬，快啲開門俾我入嚟！」兩隻小豬攬實一齊答佢：「唔得，唔得！我哋先唔會上當，點都唔會俾你入嚟！」大灰狼脹起塊面，吸一大啖更深嘅氣：「咁我就吸氣、吹氣，連呢間木頭屋都吹冧佢！」呼——呼——！一陣猛烈大風吹埋嚟，木板同樹枝喺風入面係咁搖，跟住啪嗒啪嗒咁冧晒落地下！兩隻小豬嚇到六神無主，唯有拼命沿住山路跑去三弟間紅磚屋。",
+        "cmn": "猪大哥气喘吁吁地躲进木头屋、刚锁上门闩，大灰狼就紧追而至。他重重敲门喊道：「小猪，小猪，快开门让我进去！」两只小猪紧紧抱在一起回答：「不行，不行！我们绝不会上当，一定不会让你进来！」大灰狼鼓起腮帮子，吸足一口更深的大气：「那我就吸气、吹气，把这间木头屋也吹倒！」呼——呼——！一阵猛烈狂风袭来，木板与树枝在风中剧烈摇晃，随即啪嗒啪嗒地坍塌在地！两只小猪惊慌失措，只能拼命沿着山路逃往三弟的红砖屋。",
+        "en":  "Hardly had the eldest brother bolted the stick cabin’s door when the wolf came pounding up the path. Little pigs, little pigs, let me come in! he bellowed. Huddled close together, both brothers shouted: No, no! We won’t be fooled, we will never let you inside! Puffing his cheeks twice as wide, the wolf roared: Then I’ll huff, and I’ll puff, and I’ll blow your house in! Whoosh, WHOOSH! The wooden planks rattled and crashed flat upon the moss, sending both terrified pigs racing up the hillside to their youngest brother’s brick home.",
     },
     {
         "id": "scene_7",
         "rate": "-3%",
-        "yue": "三弟即刻打開厚重嘅橡木門俾兩位哥哥入屋，隨即穩陣咁閂實道大門。冇幾耐，大灰狼就氣勢洶洶咁追到紅磚屋門口，以為今次一樣輕鬆搞掂。佢拍門大叫：「小豬，小豬，快啲俾我入嚟！」豬三弟好冷靜咁答佢：「你咪發夢啦！摸下我下巴啲鬚都唔俾你入嚟！」大灰狼嬲到猛吸一大啖氣，脹紅晒塊面出盡九牛二虎之力狂吹：「呼——呼——呼——！」點知紅磚屋實淨到好似嚿大石咁，連一片瓦仔都冇郁過；反而吹到大灰狼自己頭暈眼花、喘晒大氣，點吹都冇晒辦法！",
-        "cmn": "三弟连忙打开厚重的橡木门让两位哥哥进屋，随即稳稳拴紧大门。不多久，大灰狼便气势汹汹地追到红砖屋前，以为这次同样胜券在握。他敲门喊道：「小猪，小猪，快让我进去！」猪三弟沉着冷静地回答：「休想！摸摸我下巴上的胡须也不让你进！」大灰狼愤怒地猛吸一口气，胀红了脸拼尽全力猛吹：「呼——呼——呼——！」然而，红砖屋坚固得宛如山石，连一片屋瓦也没有动摇；反倒把大灰狼自己吹得头晕眼花、气喘如牛，怎么吹都无计可施！",
-        "en":  "The youngest brother swung open his heavy oak door, pulled both breathless brothers safely inside, and slid the iron bolt shut. Moments later, the boastful wolf arrived and knocked: Little pigs, little pigs, let me come in! Calm and steady, the youngest pig replied: Never, not by the hair on my chinny chin chin! The wolf drew the deepest breath of his life and blew with all his might, HUFF, PUFF, WHOOSH! Yet not a single red brick budged. Dizzy, red-faced, and out of breath, the wolf could not move the sturdy cottage an inch.",
+        "yue": "三弟即刻打開厚重嘅橡木門俾兩位哥哥入屋，隨即穩陣咁閂實道大門。冇幾耐，大灰狼就氣勢洶洶咁追到紅磚屋門口，以為今次一樣輕鬆搞掂。佢拍門大叫：「小豬，小豬，快啲俾我入嚟！」豬三弟好冷靜咁答佢：「你咪發夢啦！呢間紅磚屋實淨無比，我哋點都唔會開門俾你！」大灰狼嬲到猛吸一大啖氣，脹紅晒塊面出盡九牛二虎之力狂吹：「呼——呼——呼——！」點知紅磚屋實淨到好似嚿大石咁，連一片瓦仔都冇郁過；反而吹到大灰狼自己頭暈眼花、喘晒大氣，點吹都冇晒辦法！",
+        "cmn": "三弟连忙打开厚重的橡木门让两位哥哥进屋，随即稳稳拴紧大门。不多久，大灰狼便气势汹汹地追到红砖屋前，以为这次同样胜券在握。他敲门喊道：「小猪，小猪，快让我进去！」猪三弟沉着冷静地回答：「休想！这间红砖屋坚固无比，我们绝不会开门！」大灰狼愤怒地猛吸一口气，胀红了脸拼尽全力猛吹：「呼——呼——呼——！」然而，红砖屋坚固得宛如山石，连一片屋瓦也没有动摇；反倒把大灰狼自己吹得头晕眼花、气喘如牛，怎么吹都无计可施！",
+        "en":  "The youngest brother swung open his heavy oak door, pulled both breathless brothers safely inside, and slid the iron bolt shut. Moments later, the boastful wolf arrived and knocked: Little pigs, little pigs, let me come in! Calm and steady, the youngest pig replied: Never! This brick house is strong and solid, we will never open the door! The wolf drew the deepest breath of his life and blew with all his might, HUFF, PUFF, WHOOSH! Yet not a single red brick budged. Dizzy, red-faced, and out of breath, the wolf could not move the sturdy cottage an inch.",
     },
     {
         "id": "scene_8",
@@ -86,8 +86,8 @@ SCENES = [
     {
         "id": "scene_9",
         "rate": "-11%",
-        "yue": "危險終於過去喇，溫柔嘅夜幕慢慢蓋住成個山谷。滿天星星輕輕眨下眼，彎彎嘅紙月亮掛喺夜空，紅磚屋嘅窗戶透出暖融融嘅橘黃燈光。屋入面壁爐燒得劈啪作響，三隻小豬圍埋一齊享用熱辣辣嘅晚餐。豬大哥同豬二哥真心多謝三弟，亦都終於明白腳踏實地嘅重要，約定聽日開始唔再偷懶，要跟三弟一齊用心起返穩陣嘅屋企。喺呢個靜謐溫馨嘅童話夜晚，願你都有一個安穩甜美嘅好夢。晚安。",
-        "cmn": "危险终于过去，温柔的夜幕缓缓覆盖整个山谷。满天繁星轻轻眨眼，弯弯的纸月亮高挂夜空，红砖屋的窗户透出暖融融的橘黄灯光。屋里壁炉烧得劈啪作响，三只小猪围坐在一起喝着热气腾腾的晚餐。猪大哥与猪二哥真心向三弟道谢，也终于明白了脚踏实地的重要，约定明天起不再偷懒，要跟三弟一起用心筑起稳固的家园。在这个静谧温馨的童话夜晚，愿你也有一个安稳甜美的好梦。晚安。",
+        "yue": "危險終於過去喇，溫柔嘅夜幕慢慢蓋住成個山谷。滿天星星輕輕眨下眼，彎彎嘅紙月亮掛喺夜空，紅磚屋嘅窗戶透出暖融融嘅橘黃燈光。屋入面壁爐燒得劈啪作響，三隻小豬圍埋一齊飲住熱辣辣嘅濃湯、享用溫馨嘅晚餐。豬大哥同豬二哥真心多謝三弟，亦都終於明白腳踏實地嘅重要，約定聽日開始唔再偷懶，要跟三弟一齊用心起返穩陣嘅屋企。喺呢個靜謐溫馨嘅童話夜晚，願你都有一個安穩甜美嘅好夢。晚安。",
+        "cmn": "危险终于过去，温柔的夜幕缓缓覆盖整个山谷。满天繁星轻轻眨眼，弯弯的纸月亮高挂夜空，红砖屋的窗户透出暖融融的橘黄灯光。屋里壁炉烧得劈啪作响，三只小猪围坐在一起喝着热气腾腾的浓汤，享用温馨的晚餐。猪大哥与猪二哥真心向三弟道谢，也终于明白了脚踏实地的重要，约定明天起不再偷懒，要跟三弟一起用心筑起稳固的家园。在这个静谧温馨的童话夜晚，愿你也有一个安稳甜美的好梦。晚安。",
         "en":  "At last the danger had passed, and peaceful night gently wrapped the valley. Stars twinkled overhead beside a glowing paper crescent moon, while warm amber light shone from the brick cottage windows. Inside by the crackling hearth, the three little pigs shared a steaming supper. The two elder brothers thanked their youngest brother warmly, truly learning the value of patience and hard work, and promised to build sturdy new homes with care come morning. Under this quiet, cozy storybook sky, may your dreams be just as sweet. Goodnight.",
     },
 ]
@@ -105,7 +105,10 @@ async def synth_one(lang: str, scene: dict):
 
 
 async def main():
-    tasks = [synth_one(lang, sc) for lang in ("yue", "cmn", "en") for sc in SCENES]
+    import sys
+    only = set(sys.argv[1:])
+    targets = [sc for sc in SCENES if not only or sc["id"] in only]
+    tasks = [synth_one(lang, sc) for lang in ("yue", "cmn", "en") for sc in targets]
     await asyncio.gather(*tasks)
     print(f"Done! Generated {len(tasks)} voiceover files.")
 

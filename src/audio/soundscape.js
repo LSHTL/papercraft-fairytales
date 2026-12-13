@@ -4,11 +4,32 @@ export class CozySoundscape {
     this.ctx = null;
     this.masterGain = null;
     this.bgmGain = null;
+    this.ambientGain = null;
     this.sfxGain = null;
     this.bgmEnabled = true;
     this.bgmTimer = null;
+    this.ambientTimer = null;
+    this.windNode = null;
+    this.windFilter = null;
+    this.windGain = null;
+    this.sceneMood = 'meadow'; // 'meadow' | 'suspense' | 'fireplace' | 'lullaby'
     this.step = 0;
     this.isDucked = false;
+    this.isPaused = false;
+  }
+
+  setPaused(paused) {
+    this.isPaused = Boolean(paused);
+    if (!this.ctx) return;
+    if (this.isPaused) {
+      if (this.ctx.state === 'running') {
+        this.ctx.suspend().catch(() => {});
+      }
+    } else {
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+    }
   }
 
   init() {
@@ -25,70 +46,218 @@ export class CozySoundscape {
     this.masterGain.connect(this.ctx.destination);
 
     this.bgmGain = this.ctx.createGain();
-    this.bgmGain.gain.value = this.bgmEnabled ? 0.22 : 0;
+    this.bgmGain.gain.value = this.bgmEnabled ? 0.2 : 0;
     this.bgmGain.connect(this.masterGain);
+
+    this.ambientGain = this.ctx.createGain();
+    this.ambientGain.gain.value = this.bgmEnabled ? 0.16 : 0;
+    this.ambientGain.connect(this.masterGain);
 
     this.sfxGain = this.ctx.createGain();
     this.sfxGain.gain.value = 0.55;
     this.sfxGain.connect(this.masterGain);
   }
 
+  setSceneMood(sceneIndex) {
+    if (sceneIndex <= 4) this.sceneMood = 'meadow';
+    else if (sceneIndex <= 7) this.sceneMood = 'suspense';
+    else if (sceneIndex === 8) this.sceneMood = 'fireplace';
+    else this.sceneMood = 'lullaby';
+
+    if (!this.ctx || !this.windFilter || !this.windGain) return;
+    const now = this.ctx.currentTime;
+    const freqMap = { meadow: 420, suspense: 680, fireplace: 340, lullaby: 260 };
+    const gainMap = { meadow: 0.045, suspense: 0.085, fireplace: 0.055, lullaby: 0.04 };
+    this.windFilter.frequency.setTargetAtTime(freqMap[this.sceneMood], now, 0.8);
+    this.windGain.gain.setTargetAtTime(gainMap[this.sceneMood], now, 0.8);
+  }
+
   setBgmEnabled(enabled) {
     this.bgmEnabled = enabled;
     if (!this.ctx || !this.bgmGain) return;
     const now = this.ctx.currentTime;
-    const target = enabled ? (this.isDucked ? 0.12 : 0.24) : 0;
+    const target = enabled ? (this.isDucked ? 0.11 : 0.24) : 0;
     this.bgmGain.gain.cancelScheduledValues(now);
     this.bgmGain.gain.setTargetAtTime(target, now, 0.25);
+    if (this.ambientGain) {
+      this.ambientGain.gain.cancelScheduledValues(now);
+      this.ambientGain.gain.setTargetAtTime(enabled ? (this.isDucked ? 0.12 : 0.19) : 0, now, 0.3);
+    }
   }
 
   setNarrationDucking(ducked) {
     this.isDucked = ducked;
     if (!this.ctx || !this.bgmGain || !this.bgmEnabled) return;
     const now = this.ctx.currentTime;
+    // Broadcast-drama ducking: music gently tucks under the storyteller's voice, then blooms warmly in pauses!
     this.bgmGain.gain.cancelScheduledValues(now);
-    this.bgmGain.gain.setTargetAtTime(ducked ? 0.12 : 0.24, now, 0.35);
+    this.bgmGain.gain.setTargetAtTime(ducked ? 0.105 : 0.24, now, ducked ? 0.22 : 0.55);
+    if (this.ambientGain) {
+      this.ambientGain.gain.cancelScheduledValues(now);
+      this.ambientGain.gain.setTargetAtTime(ducked ? 0.12 : 0.19, now, 0.45);
+    }
   }
 
   startBgm() {
     this.init();
     if (this.bgmTimer || !this.ctx) return;
 
-    // Cozy warm F-major music-box / acoustic lullaby motif (MIDI notes)
-    const melody = [
-      65, 69, 72, 74, 72, 69, 65, null,
-      67, 70, 74, 77, 74, 70, 67, null,
-      69, 72, 76, 79, 76, 72, 69, null,
-      65, 69, 72, 74, 72, null, 65, null,
-    ];
-    const bass = [53, 53, 55, 55, 57, 57, 53, 48];
+    // Scene-adaptive storybook motifs (Meadow F-major, Wolf Suspense D-minor pizzicato, Cozy Lullaby)
+    const motifs = {
+      meadow: {
+        melody: [
+          65, 69, 72, 74, 72, 69, 65, null,
+          67, 70, 74, 77, 74, 70, 67, null,
+          69, 72, 76, 79, 76, 72, 69, null,
+          65, 69, 72, 74, 72, null, 65, null,
+        ],
+        bass: [53, 53, 55, 55, 57, 57, 53, 48],
+      },
+      suspense: {
+        melody: [
+          62, null, 65, null, 69, 68, 65, null,
+          62, null, 64, null, 67, 65, 64, null,
+          62, null, 65, 69, 70, null, 69, null,
+          67, null, 64, null, 62, null, null, null,
+        ],
+        bass: [50, 50, 48, 48, 46, 46, 45, 50],
+      },
+      fireplace: {
+        melody: [
+          65, 69, 72, null, 74, 72, 69, null,
+          67, 70, 74, null, 72, 70, 67, null,
+          65, 69, 72, 77, 74, 72, 69, null,
+          65, null, 69, null, 65, null, null, null,
+        ],
+        bass: [53, 53, 55, 55, 53, 53, 48, 53],
+      },
+      lullaby: {
+        melody: [
+          65, null, 69, null, 72, null, 69, null,
+          67, null, 70, null, 74, null, 70, null,
+          69, null, 72, null, 74, null, 72, null,
+          65, null, 69, null, 65, null, null, null,
+        ],
+        bass: [53, 53, 55, 55, 57, 57, 53, 53],
+      },
+    };
 
     const midiToFreq = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
     const scheduleStep = () => {
       if (!this.ctx || this.ctx.state !== 'running') return;
       const now = this.ctx.currentTime;
-      const idx = this.step % melody.length;
-      const note = melody[idx];
+      const set = motifs[this.sceneMood] || motifs.meadow;
+      const idx = this.step % set.melody.length;
+      const note = set.melody[idx];
 
       if (note !== null) {
-        this._playMusicBoxNote(midiToFreq(note), now, 1.35, 0.36);
+        const vol = this.sceneMood === 'lullaby' ? 0.30 : this.sceneMood === 'suspense' ? 0.28 : 0.35;
+        this._playMusicBoxNote(midiToFreq(note), now, this.sceneMood === 'lullaby' ? 1.8 : 1.35, vol);
       }
       if (idx % 4 === 0) {
-        const bNote = bass[Math.floor(idx / 4) % bass.length];
-        this._playWarmPluck(midiToFreq(bNote), now, 1.7, 0.32);
+        const bNote = set.bass[Math.floor(idx / 4) % set.bass.length];
+        this._playWarmPluck(midiToFreq(bNote), now, 1.7, 0.30);
       }
       this.step++;
     };
 
     scheduleStep();
     this.bgmTimer = setInterval(scheduleStep, 560);
+    this._startAmbientBed();
+  }
+
+  _startAmbientBed() {
+    if (!this.ctx || !this.ambientGain || this.windNode) return;
+    // Continuous warm soft breeze / room air noise bed
+    const len = this.ctx.sampleRate * 3;
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) {
+      const white = Math.random() * 2 - 1;
+      last = (last + 0.03 * white) / 1.03; // warm brown-pink air
+      data[i] = last * 2.2;
+    }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 420;
+    filter.Q.value = 0.7;
+
+    const wg = this.ctx.createGain();
+    wg.gain.value = 0.045;
+
+    src.connect(filter);
+    filter.connect(wg);
+    wg.connect(this.ambientGain);
+    src.start();
+    this.windNode = src;
+    this.windFilter = filter;
+    this.windGain = wg;
+
+    // Gentle broadcast-drama environmental details (morning birds, hearth crackles, night crickets!)
+    this.ambientTimer = setInterval(() => {
+      if (!this.ctx || this.ctx.state !== 'running' || !this.bgmEnabled) return;
+      const now = this.ctx.currentTime;
+      if (this.sceneMood === 'meadow' && Math.random() < 0.38) {
+        // Soft distant pastoral songbird chirp
+        const base = 1850 + Math.random() * 650;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(base, now);
+        osc.frequency.exponentialRampToValueAtTime(base * 1.24, now + 0.09);
+        osc.frequency.exponentialRampToValueAtTime(base * 0.96, now + 0.19);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(0.035, now + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+        osc.connect(g);
+        g.connect(this.ambientGain);
+        osc.start(now);
+        osc.stop(now + 0.25);
+      } else if ((this.sceneMood === 'fireplace' || this.sceneMood === 'lullaby') && Math.random() < 0.65) {
+        // Cozy warm hearth ember crackle pop
+        const cLen = Math.floor(this.ctx.sampleRate * 0.025);
+        const cBuf = this.ctx.createBuffer(1, cLen, this.ctx.sampleRate);
+        const cd = cBuf.getChannelData(0);
+        for (let i = 0; i < cLen; i++) {
+          cd[i] = (Math.random() * 2 - 1) * Math.exp(-i / (cLen * 0.22));
+        }
+        const cs = this.ctx.createBufferSource();
+        cs.buffer = cBuf;
+        const cf = this.ctx.createBiquadFilter();
+        cf.type = 'bandpass';
+        cf.frequency.value = 1400 + Math.random() * 1200;
+        const cg = this.ctx.createGain();
+        cg.gain.value = 0.14;
+        cs.connect(cf);
+        cf.connect(cg);
+        cg.connect(this.ambientGain);
+        cs.start(now);
+      }
+    }, 1150);
   }
 
   stopBgm() {
     if (this.bgmTimer) {
       clearInterval(this.bgmTimer);
       this.bgmTimer = null;
+    }
+    if (this.ambientTimer) {
+      clearInterval(this.ambientTimer);
+      this.ambientTimer = null;
+    }
+    if (this.windNode) {
+      try {
+        this.windNode.stop();
+      } catch (_) {}
+      this.windNode = null;
+      this.windFilter = null;
+      this.windGain = null;
     }
   }
 

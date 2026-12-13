@@ -1,4 +1,4 @@
-import { UI_STRINGS } from '../stories/registry.js';
+import { UI_STRINGS } from '../stories/registry.js?v=9';
 
 const PROP_REACTIONS = {
   mom_house: {
@@ -154,6 +154,7 @@ export class ReaderHUD {
             <div class="chapter-dots" id="chapterDots"></div>
 
             <div class="nav-right-group">
+              <button type="button" class="nav-btn subtle" id="btnPause" title="Pause / Resume"><span id="iconPause">⏸</span> <span id="lblPause"></span></button>
               <button type="button" class="nav-btn subtle" id="btnReplay" title="Replay">↻ <span data-i18n="replayVoice"></span></button>
               <button type="button" class="nav-btn primary" id="btnNext"><span id="lblNext"></span> ›</button>
             </div>
@@ -186,6 +187,9 @@ export class ReaderHUD {
       btnPrev: this.container.querySelector('#btnPrev'),
       btnNext: this.container.querySelector('#btnNext'),
       lblNext: this.container.querySelector('#lblNext'),
+      btnPause: this.container.querySelector('#btnPause'),
+      iconPause: this.container.querySelector('#iconPause'),
+      lblPause: this.container.querySelector('#lblPause'),
       btnReplay: this.container.querySelector('#btnReplay'),
       dots: this.container.querySelector('#chapterDots'),
     };
@@ -199,6 +203,7 @@ export class ReaderHUD {
     this.els.btnCutscene.addEventListener('click', () => this.cb.onWatchCutscene && this.cb.onWatchCutscene());
     this.els.btnPrev.addEventListener('click', () => this.cb.onPrev());
     this.els.btnNext.addEventListener('click', () => this.cb.onNext());
+    this.els.btnPause.addEventListener('click', () => this.cb.onTogglePause && this.cb.onTogglePause());
     this.els.btnReplay.addEventListener('click', () => this.cb.onReplay());
 
     this.container.querySelectorAll('.lang-pill').forEach((btn) => {
@@ -217,6 +222,7 @@ export class ReaderHUD {
       bgmEnabled,
       voiceEnabled,
       isSpeaking,
+      isPaused,
       discoveredCount,
       totalCount,
     } = state;
@@ -278,15 +284,17 @@ export class ReaderHUD {
     this.els.btnBilingual.classList.toggle('active', Boolean(secondaryLang));
 
     const subSource = scene.subtitle || scene.text;
-    this.els.subPrimary.textContent = subSource[lang];
-    if (secondaryLang && secondaryLang !== lang) {
-      this.els.subSecondary.textContent = subSource[secondaryLang];
-      this.els.subSecondary.style.display = 'block';
-    } else {
-      this.els.subSecondary.style.display = 'none';
-    }
+    const primaryLine = state.livePrimarySubtitle || subSource[lang];
+    const secondaryLine =
+      secondaryLang && secondaryLang !== lang
+        ? state.liveSecondarySubtitle || subSource[secondaryLang]
+        : '';
+    this.setLiveSubtitle(primaryLine, secondaryLine);
 
-    // Navigation buttons
+    // Navigation & Pause buttons
+    this.els.btnPause.classList.toggle('is-paused', Boolean(isPaused));
+    this.els.iconPause.textContent = isPaused ? '▶' : '⏸';
+    this.els.lblPause.textContent = isPaused ? t.resume : t.pause;
     this.els.btnPrev.disabled = sceneIndex === 0;
     const isLast = sceneIndex === story.scenes.length - 1;
     this.els.lblNext.textContent = isLast ? t.storyFinished : t.nextPage;
@@ -307,6 +315,20 @@ export class ReaderHUD {
     this.els.dots.querySelectorAll('.chapter-dot').forEach((dot) => {
       dot.addEventListener('click', () => this.cb.onJumpScene(parseInt(dot.dataset.idx, 10)));
     });
+  }
+
+  setLiveSubtitle(primaryText, secondaryText = '') {
+    if (this.els.subPrimary.textContent !== primaryText) {
+      this.els.subPrimary.textContent = primaryText || '';
+    }
+    if (secondaryText) {
+      if (this.els.subSecondary.textContent !== secondaryText) {
+        this.els.subSecondary.textContent = secondaryText;
+      }
+      this.els.subSecondary.style.display = 'block';
+    } else {
+      this.els.subSecondary.style.display = 'none';
+    }
   }
 
   showReaction(id, lang, isNew) {

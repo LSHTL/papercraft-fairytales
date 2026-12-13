@@ -586,6 +586,10 @@ export class PapercraftWorld {
         if (!pig) return;
         pig.position.set(p.x, 0, p.z);
         pig.rotation.y = p.rotY || 0;
+        pig.userData.indoorsHouse = p.indoors || null;
+        const h = p.indoors ? this.houses[p.indoors] : null;
+        const hiddenInside = Boolean(h && h.userData.targetBlown < 0.5 && h.userData.popUp.unlocked);
+        pig.scale.setScalar(hiddenInside ? 0.001 : 1);
       });
     }
 
@@ -595,6 +599,17 @@ export class PapercraftWorld {
       if (!pig) return;
       pig.userData.targetPos.set(p.x, 0, p.z);
       pig.userData.targetRotY = p.rotY || 0;
+      pig.userData.indoorsHouse = p.indoors || null;
+      if (!sceneCfg.startPigPositions) {
+        const h = p.indoors ? this.houses[p.indoors] : null;
+        const hiddenInside = Boolean(h && h.userData.targetBlown < 0.5 && h.userData.popUp.unlocked);
+        if (hiddenInside && pig.position.distanceTo(pig.userData.targetPos) < 1.2) {
+          pig.position.set(p.x, 0, p.z);
+          pig.scale.setScalar(0.001);
+        } else if (!hiddenInside) {
+          pig.scale.setScalar(1);
+        }
+      }
     });
 
     // Starting wolf staging for this chapter
@@ -755,6 +770,7 @@ export class PapercraftWorld {
           if (!pig) return;
           pig.userData.targetPos.set(p.x, 0, p.z);
           pig.userData.targetRotY = p.rotY || 0;
+          pig.userData.indoorsHouse = p.indoors || null;
         });
       }
     } else if (cue.type === 'build_house') {
@@ -1013,13 +1029,26 @@ export class PapercraftWorld {
     this.renderer.setSize(w, h);
   }
 
+  setPaused(paused) {
+    this.paused = Boolean(paused);
+    if (!this.paused) {
+      // Drain accumulated clock delta so resuming never jumps
+      this.clock.getDelta();
+    }
+  }
+
   start() {
     if (this.running) return;
     this.running = true;
+    this.paused = false;
     this.clock.start();
     const tick = () => {
       if (!this.running) return;
       this.rafId = requestAnimationFrame(tick);
+      if (this.paused) {
+        this.clock.getDelta();
+        return;
+      }
       const dt = Math.min(this.clock.getDelta(), 0.05);
       this._update(dt);
       this.renderer.render(this.scene, this.camera);
@@ -1099,16 +1128,28 @@ export class PapercraftWorld {
       }
     }
 
-    // 3. Little Pigs walking, sprinting from wolf, or dancing joyfully!
+    // 3. Little Pigs walking, taking shelter indoors, sprinting from wolf, or dancing joyfully!
     this.pigs.forEach((pig, idx) => {
       const target = pig.userData.targetPos;
       const dist = pig.position.distanceTo(target);
+      const indoorsKey = pig.userData.indoorsHouse;
+      const shelterHouse = indoorsKey ? this.houses[indoorsKey] : null;
+      const shelterIntact = Boolean(
+        shelterHouse && shelterHouse.userData.targetBlown < 0.5 && shelterHouse.userData.popUp.unlocked
+      );
+      const shouldHideInside = shelterIntact && dist < 0.95;
+
+      // Smoothly tuck inside cottage walls once through the doorway, and pop right out if house collapses or pigs exit!
+      const targetScale = shouldHideInside ? 0.001 : 1.0;
+      const nextScale = THREE.MathUtils.lerp(pig.scale.x, targetScale, dt * 11);
+      pig.scale.setScalar(nextScale);
+
       if (dist > 0.08) {
         const moveStep = Math.min(dist, dt * this.pigSpeed);
         const dir = target.clone().sub(pig.position).normalize();
         pig.position.addScaledVector(dir, moveStep);
         const roadZ = getRoadZ(pig.position.x);
-        if (dist > 2.2) {
+        if (dist > 2.6 && !indoorsKey) {
           pig.position.z = THREE.MathUtils.lerp(pig.position.z, roadZ + (idx - 1) * 0.55, dt * 4.0);
         }
         const hopFreq = this.pigSpeed > 7 ? 18 : 11;
