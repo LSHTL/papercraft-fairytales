@@ -1,5 +1,5 @@
-import { BookshelfView } from './ui/bookshelf.js?v=22';
-import { ReaderHUD } from './ui/readerHUD.js?v=22';
+import { BookshelfView } from './ui/bookshelf.js?v=23';
+import { ReaderHUD } from './ui/readerHUD.js?v=23';
 import { CinematicCutscene } from './ui/cinematicCutscene.js?v=22';
 import { getActiveSubtitleSegment } from './ui/subtitleSync.js?v=9';
 import { CozySoundscape } from './audio/soundscape.js?v=17';
@@ -108,21 +108,80 @@ function disposeCurrentWorld() {
   }
 }
 
+// Graceful 2D fallback stage if WebGL is disabled or exhausted in the user's browser
+function createFallback2DWorld(canvas) {
+  const ctx = canvas.getContext('2d');
+  let activeLighting = { skyTop: '#f8e7c2', skyBottom: '#fdf2db' };
+  const draw = () => {
+    if (!ctx) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    canvas.width = Math.max(2, Math.floor(w * dpr));
+    canvas.height = Math.max(2, Math.floor(h * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, activeLighting.skyTop || '#f8e7c2');
+    g.addColorStop(0.62, activeLighting.skyBottom || '#fdf2db');
+    g.addColorStop(0.62, '#c8ce7e');
+    g.addColorStop(1, '#a9b869');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  };
+  const onResize = () => draw();
+  window.addEventListener('resize', onResize);
+  return {
+    discoveredIds: new Set(),
+    getTotalDiscoverables: () => 0,
+    resize: () => draw(),
+    start: () => draw(),
+    stop: () => {},
+    setPaused: () => {},
+    executeCue: () => {},
+    applyScene: (sceneCfg) => {
+      if (sceneCfg && sceneCfg.lighting) {
+        activeLighting = sceneCfg.lighting;
+        const backdrop = canvas.parentElement;
+        if (backdrop) {
+          backdrop.style.setProperty('--sky-top', sceneCfg.lighting.skyTop);
+          backdrop.style.setProperty('--sky-bottom', sceneCfg.lighting.skyBottom);
+        }
+      }
+      draw();
+    },
+    dispose: () => {
+      window.removeEventListener('resize', onResize);
+    },
+  };
+}
+
 function mountWorldForStory(storyId, WorldClass) {
   if (world && activeWorldStoryId === storyId) {
     return world;
   }
   disposeCurrentWorld();
-  world = new WorldClass(canvasEl, {
-    onPopUpSound: () => soundscape.playPopUp(),
-    onInteract: ({ id, isNew, discoveredCount, totalCount }) => {
-      state.discoveredCount = discoveredCount;
-      state.totalCount = totalCount;
-      soundscape.playPropSfx(id);
-      readerHUD.update(state);
-      readerHUD.showReaction(id, state.lang, isNew);
-    },
-  });
+  try {
+    world = new WorldClass(canvasEl, {
+      onPopUpSound: () => soundscape.playPopUp(),
+      onInteract: ({ id, isNew, discoveredCount, totalCount }) => {
+        state.discoveredCount = discoveredCount;
+        state.totalCount = totalCount;
+        soundscape.playPropSfx(id);
+        readerHUD.update(state);
+        readerHUD.showReaction(id, state.lang, isNew);
+      },
+    });
+  } catch (webglErr) {
+    console.warn('3D WebGL unavailable, switching to graceful 2D fallback stage:', webglErr);
+    // Replace canvas cleanly before taking a 2D context
+    if (canvasEl && canvasEl.parentElement) {
+      const freshCanvas = document.createElement('canvas');
+      freshCanvas.id = 'papercraftCanvas';
+      canvasEl.replaceWith(freshCanvas);
+      canvasEl = freshCanvas;
+    }
+    world = createFallback2DWorld(canvasEl);
+  }
   activeWorldStoryId = storyId;
   state.discoveredCount = world.discoveredIds.size;
   state.totalCount = world.getTotalDiscoverables();
@@ -419,26 +478,43 @@ async function openStoryWithTransition(storyEntry) {
     cutscenePlayer.setPuppetScenes(puppetScenes);
     readerHUD.setPropReactions(storyData.propReactions);
 
-    const w = mountWorldForStory(storyEntry.id, WorldClass);
+    // Reveal reader screen BEFORE mounting WebGL so canvas has non-zero layout dimensions!
     state.view = 'reader';
     shelfEl.classList.remove('active');
     readerEl.classList.add('active');
+
+    const w = mountWorldForStory(storyEntry.id, WorldClass);
     w.resize();
     w.start();
     if (state.bgmEnabled) soundscape.startBgm();
     goToScene(0, { silentPageTurn: true });
   } catch (err) {
     console.error('Failed to open story pack:', storyEntry.id, err);
-    // Auto-recover once if browser served a stale cached index/registry after a new deploy
+    // Force-bypass stale browser HTML/module cache once if dynamic import failed after a new deploy
     try {
-      const reloadedKey = `reloaded_${storyEntry.id}`;
+      const reloadedKey = `reloaded_v23_${storyEntry.id}`;
       if (!sessionStorage.getItem(reloadedKey)) {
         sessionStorage.setItem(reloadedKey, '1');
-        window.location.reload();
+        const nextUrl = new URL(window.location.href);
+        nextUrl.searchParams.set('r', String(Date.now()));
+        window.location.replace(nextUrl.toString());
         return;
       }
     } catch (_) {}
+    state.view = 'bookshelf';
+    readerEl.classList.remove('active');
+    shelfEl.classList.add('active');
     bookshelf.render();
+    // Show visible diagnostic banner so any unexpected browser issue is immediately clear
+    let errBar = document.getElementById('storyErrorBanner');
+    if (!errBar) {
+      errBar = document.createElement('div');
+      errBar.id = 'storyErrorBanner';
+      errBar.style.cssText =
+        'position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:99;max-width:92vw;background:#4a2318;color:#fff4dc;border:1.5px solid #f4d38c;border-radius:14px;padding:12px 18px;font-size:13px;line-height:1.5;box-shadow:0 12px 30px rgba(0,0,0,0.45);text-align:center;';
+      document.body.appendChild(errBar);
+    }
+    errBar.textContent = `開啟故事時發生錯誤（${err?.message || err}），請嘗試強制重新整理或關閉過多分頁後再試。`;
   } finally {
     setTimeout(() => {
       transitionOverlay.classList.remove('active');

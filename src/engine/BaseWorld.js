@@ -21,12 +21,23 @@ export class BasePapercraftWorld {
     this.camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.2, 160);
     this.camera.position.set(0.5, 12.2, 15.2);
 
-    this.renderer = new THREE.WebGLRenderer({
-      canvas,
-      antialias: true,
-      alpha: true,
-      powerPreference: 'high-performance',
-    });
+    try {
+      this.renderer = new THREE.WebGLRenderer({
+        canvas,
+        antialias: true,
+        alpha: true,
+        powerPreference: 'high-performance',
+      });
+    } catch (primaryErr) {
+      console.warn('Primary WebGL context failed, retrying lightweight WebGL:', primaryErr);
+      this.renderer = new THREE.WebGLRenderer({
+        canvas,
+        antialias: false,
+        alpha: true,
+        powerPreference: 'low-power',
+        failIfMajorPerformanceCaveat: false,
+      });
+    }
     const isCompactDevice = Math.min(window.innerWidth, window.innerHeight) < 620;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isCompactDevice ? 1.75 : 2));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
