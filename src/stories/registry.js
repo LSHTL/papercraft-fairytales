@@ -39,9 +39,9 @@ export const STORY_REGISTRY = [
       cmn: '忠实呈现经典童话的每一个动人细节，循序感受三兄弟筑屋、迎战大灰狼与星夜团圆的成长故事。',
       en: 'Experience every beloved beat of the complete classic tale in a hand-painted 3D papercraft countryside.',
     },
-    loadStory: () => import('../../三隻小豬/story.js?v=21').then((m) => m.threeLittlePigsStory),
-    loadWorld: () => import('../../三隻小豬/world.js?v=21').then((m) => m.ThreeLittlePigsWorld),
-    loadCutscenes: () => import('../../三隻小豬/cutscenes.js?v=21').then((m) => m.PUPPET_SCENES),
+    loadStory: () => import('../../三隻小豬/story.js?v=22').then((m) => m.threeLittlePigsStory),
+    loadWorld: () => import('../../三隻小豬/world.js?v=22').then((m) => m.ThreeLittlePigsWorld),
+    loadCutscenes: () => import('../../三隻小豬/cutscenes.js?v=22').then((m) => m.PUPPET_SCENES),
   },
   {
     id: 'cinderella',

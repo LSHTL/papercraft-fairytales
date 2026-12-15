@@ -6,6 +6,8 @@ export class VoiceManager {
 
     this.audio = new Audio();
     this.audio.preload = 'auto';
+    this.audio.playsInline = true;
+    this.unlocked = false;
     this.voiceEnabled = true;
     this.playToken = 0;
     this.currentFallbackUtterance = null;
@@ -16,6 +18,32 @@ export class VoiceManager {
     this.isPaused = false;
     this.pausedAtMs = 0;
     this.accumulatedPauseMs = 0;
+  }
+
+  // Synchronously unlock HTMLAudioElement inside a direct user click/tap gesture (critical for iOS/macOS Safari!)
+  unlock() {
+    if (this.unlocked || !this.audio) return;
+    this.unlocked = true;
+    try {
+      // Tiny silent WAV data URI unlocks Safari autoplay without audible pop
+      this.audio.muted = true;
+      this.audio.src =
+        'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+      const p = this.audio.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          this.audio.pause();
+          this.audio.muted = false;
+        }).catch(() => {
+          this.audio.muted = false;
+        });
+      } else {
+        this.audio.pause();
+        this.audio.muted = false;
+      }
+    } catch (_) {
+      this.audio.muted = false;
+    }
   }
 
   setEnabled(enabled) {
@@ -96,11 +124,12 @@ export class VoiceManager {
     }
     const token = ++this.playToken;
     const ext = lang === 'yue' ? 'm4a' : 'mp3';
-    const url = `${audioBasePath}/${lang}/${sceneId}.${ext}?v=16`;
-    const fallbackMp3 = `${audioBasePath}/${lang}/${sceneId}.mp3`;
+    const url = encodeURI(`${audioBasePath}/${lang}/${sceneId}.${ext}?v=22`);
+    const fallbackMp3 = encodeURI(`${audioBasePath}/${lang}/${sceneId}.mp3?v=22`);
     let triedMp3Fallback = ext === 'mp3';
 
     this.usingAudioFile = true;
+    this.audio.muted = false;
     this.audio.src = url;
     this.audio.volume = 1.0;
 
@@ -134,8 +163,9 @@ export class VoiceManager {
             this.onSpeakingChange(false);
           }
         })
-        .catch(() => {
+        .catch((err) => {
           if (token !== this.playToken || this.isPaused) return;
+          if (err && err.name === 'AbortError') return;
           this.usingAudioFile = false;
           this._speakFallback(fallbackText, lang, token);
         });

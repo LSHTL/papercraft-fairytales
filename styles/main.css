@@ -909,6 +909,7 @@ button {
 
 .book-transition.active {
   opacity: 1;
+  pointer-events: auto;
 }
 
 .page-leaf {

@@ -9,7 +9,7 @@ import {
   createWolfTexture,
   createSheepTexture,
   createPropTexture,
-} from './textures.js';
+} from './textures.js?v=22';
 
 // Shared texture cache so we don't duplicate canvas generations
 const texCache = new Map();
@@ -23,6 +23,7 @@ const kraftEdgeMat = new THREE.MeshStandardMaterial({
   roughness: 0.92,
   metalness: 0.0,
 });
+kraftEdgeMat.userData.shared = true;
 
 function makeCutoutMat(texture) {
   return new THREE.MeshStandardMaterial({

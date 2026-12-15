@@ -1,9 +1,9 @@
-import { BookshelfView } from './ui/bookshelf.js?v=21';
-import { ReaderHUD } from './ui/readerHUD.js?v=21';
-import { CinematicCutscene } from './ui/cinematicCutscene.js?v=20';
+import { BookshelfView } from './ui/bookshelf.js?v=22';
+import { ReaderHUD } from './ui/readerHUD.js?v=22';
+import { CinematicCutscene } from './ui/cinematicCutscene.js?v=22';
 import { getActiveSubtitleSegment } from './ui/subtitleSync.js?v=9';
 import { CozySoundscape } from './audio/soundscape.js?v=17';
-import { VoiceManager } from './audio/voiceManager.js?v=16';
+import { VoiceManager } from './audio/voiceManager.js?v=22';
 
 const state = {
   view: 'bookshelf', // 'bookshelf' | 'reader'
@@ -302,6 +302,7 @@ const bookshelf = new BookshelfView(shelfEl, {
   },
   onOpenStory: (storyEntry) => {
     soundscape.init();
+    voiceManager.unlock();
     soundscape.playPageTurn();
     openStoryWithTransition(storyEntry);
   },
@@ -428,6 +429,15 @@ async function openStoryWithTransition(storyEntry) {
     goToScene(0, { silentPageTurn: true });
   } catch (err) {
     console.error('Failed to open story pack:', storyEntry.id, err);
+    // Auto-recover once if browser served a stale cached index/registry after a new deploy
+    try {
+      const reloadedKey = `reloaded_${storyEntry.id}`;
+      if (!sessionStorage.getItem(reloadedKey)) {
+        sessionStorage.setItem(reloadedKey, '1');
+        window.location.reload();
+        return;
+      }
+    } catch (_) {}
     bookshelf.render();
   } finally {
     setTimeout(() => {

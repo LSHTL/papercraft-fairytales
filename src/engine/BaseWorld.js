@@ -1,6 +1,6 @@
 // 共用 3D 紙雕繪本舞台核心引擎（所有故事直接繼承 BasePapercraftWorld 即可共用鏡頭、燈光、三設備適配、雙指縮放、暫停微調互動與資源釋放）
 import * as THREE from '../../vendor/three.module.min.js';
-import { createSparkleBeacon } from './papercraft.js?v=20';
+import { createSparkleBeacon } from './papercraft.js?v=22';
 
 export function easeOutBack(t) {
   const c1 = 1.70158;
@@ -533,7 +533,7 @@ export class BasePapercraftWorld {
       if (obj.material) {
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
         for (const m of mats) {
-          if (m && typeof m.dispose === 'function') {
+          if (m && !m.userData?.shared && typeof m.dispose === 'function') {
             m.dispose();
           }
         }

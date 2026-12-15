@@ -1,7 +1,7 @@
 // 《三隻小豬》專屬 3D 紙雕舞台（繼承共用 BasePapercraftWorld 引擎）
 import * as THREE from '../vendor/three.module.min.js';
-import { BasePapercraftWorld } from '../src/engine/BaseWorld.js?v=20';
-import { createGroundTexture, getRoadZ, getRiverX } from '../src/engine/textures.js?v=20';
+import { BasePapercraftWorld } from '../src/engine/BaseWorld.js?v=22';
+import { createGroundTexture, getRoadZ, getRiverX } from '../src/engine/textures.js?v=22';
 import {
   createPaperTree,
   createPaperBush,
@@ -11,7 +11,7 @@ import {
   createPaperCharacter,
   createPaperFence,
   createPaperCloud,
-} from '../src/engine/papercraft.js?v=20';
+} from '../src/engine/papercraft.js?v=22';
 
 export class ThreeLittlePigsWorld extends BasePapercraftWorld {
   constructor(canvas, opts = {}) {
