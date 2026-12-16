@@ -1,8 +1,8 @@
-import { BookshelfView } from './ui/bookshelf.js?v=33';
+import { BookshelfView } from './ui/bookshelf.js?v=35';
 import { ReaderHUD } from './ui/readerHUD.js?v=33';
 import { CinematicCutscene } from './ui/cinematicCutscene.js?v=22';
 import { getActiveSubtitleSegment } from './ui/subtitleSync.js?v=9';
-import { CozySoundscape } from './audio/soundscape.js?v=28';
+import { CozySoundscape } from './audio/soundscape.js?v=34';
 import { VoiceManager } from './audio/voiceManager.js?v=27';
 
 const state = {

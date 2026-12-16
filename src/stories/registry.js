@@ -121,14 +121,34 @@ export const STORY_REGISTRY = [
   },
   {
     id: 'rapunzel',
-    status: 'coming_soon',
-    available: false,
+    status: 'published',
+    available: true,
     coverPalette: {
       bg: '#7d567c',
       accent: '#f5d282',
       ribbon: '#80a372',
       spine: '#5c3c5b',
     },
+    coverSvg: `
+      <svg viewBox="0 0 180 140" class="book-emblem" aria-hidden="true">
+        <defs>
+          <radialGradient id="lanternGlow" cx="50%" cy="35%" r="55%">
+            <stop offset="0%" stop-color="#fff5c0" stop-opacity="0.92"/>
+            <stop offset="100%" stop-color="#f5d282" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <circle cx="90" cy="48" r="50" fill="url(#lanternGlow)"/>
+        <path d="M12 118 Q56 96 94 108 T168 106 L168 132 L12 132 Z" fill="#80a372" stroke="#4a3122" stroke-width="2.4"/>
+        <rect x="74" y="48" width="32" height="66" rx="2" fill="#eadcc3" stroke="#4a3122" stroke-width="2.4"/>
+        <polygon points="66,50 90,22 114,50" fill="#6b456c" stroke="#4a3122" stroke-width="2.4"/>
+        <rect x="84" y="58" width="12" height="15" rx="6" fill="#fff0ad" stroke="#4a3122" stroke-width="2"/>
+        <path d="M90 73 Q98 86 91 98 T96 116" fill="none" stroke="#f7cf54" stroke-width="5.5" stroke-linecap="round"/>
+        <rect x="34" y="44" width="14" height="18" rx="4" fill="#ffd970" stroke="#4a3122" stroke-width="2"/>
+        <rect x="132" y="36" width="14" height="18" rx="4" fill="#ffd970" stroke="#4a3122" stroke-width="2"/>
+        <rect x="148" y="64" width="11" height="14" rx="3" fill="#ffe694" stroke="#4a3122" stroke-width="1.8"/>
+        <circle cx="42" cy="28" r="3" fill="#fff4c4"/>
+        <circle cx="122" cy="24" r="2.6" fill="#fff4c4"/>
+      </svg>`,
     title: {
       yue: '長髮公主',
       cmn: '长发公主',
@@ -140,15 +160,13 @@ export const STORY_REGISTRY = [
       en: 'A Lantern Tower Papercraft Tale',
     },
     blurb: {
-      yue: '穿越開花森林到達隱秘高塔，當金色長髮垂下、滿天水燈升起，點亮整片溫柔夜空。即將推出！',
-      cmn: '穿越开花森林到达隐秘高塔，当金色长发垂下、满天水灯升起，点亮整片温柔夜空。即将推出！',
-      en: 'Wander through a blooming forest to the hidden tower as floating paper lanterns illuminate the night. Coming soon!',
+      yue: '穿越開花森林到達隱秘高塔，當金色長髮垂下、滿天暖黃天燈升起，點亮整片溫柔夜空。',
+      cmn: '穿越开花森林到达隐秘高塔，当金色长发垂下、满天暖黄天灯升起，点亮整片温柔夜空。',
+      en: 'Wander through a blooming forest to the hidden tower as golden hair unfurls and warm floating lanterns illuminate the night.',
     },
-    comingSoonNote: {
-      yue: '紙雕工坊正在折疊高塔與數百盞暖黃天燈，敬請期待！',
-      cmn: '纸雕工坊正在折叠高塔与数百盏暖黄天灯，敬请期待！',
-      en: 'Our paper craft studio is folding the hidden tower and glowing paper lanterns. Stay tuned!',
-    },
+    loadStory: () => import('../../%E9%95%B7%E9%AB%AE%E5%85%AC%E4%B8%BB/story.js?v=2').then((m) => m.rapunzelStory),
+    loadWorld: () => import('../../%E9%95%B7%E9%AB%AE%E5%85%AC%E4%B8%BB/world.js?v=1').then((m) => m.RapunzelWorld),
+    loadCutscenes: () => import('../../%E9%95%B7%E9%AB%AE%E5%85%AC%E4%B8%BB/cutscenes.js?v=1').then((m) => m.PUPPET_SCENES),
   },
 ];
 
