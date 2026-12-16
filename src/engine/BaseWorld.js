@@ -109,9 +109,10 @@ export class BasePapercraftWorld {
     this.currentStarsOpacity = 0;
     this.currentSceneIndex = 0;
     this.activeSceneCfg = null;
-    this.interactionMode = 'normal'; // 'normal' | 'emotional' | 'cutscene' | 'paused'
+    this.interactionMode = 'normal'; // 'normal' | 'emotional' | 'bedtime' | 'cutscene' | 'paused'
     this.propCooldownMs = 1500;
     this.propLastClick = new Map();
+    this.maxParticles = 180;
     this.bedtimeCalmActive = false;
 
     this.raycaster = new THREE.Raycaster();
@@ -330,9 +331,12 @@ export class BasePapercraftWorld {
 
   // Golden sparkle burst when reader taps an interactive prop!
   spawnSparkleBurst(origin, count = 14) {
+    const budget = Math.max(0, this.maxParticles - this.particles.length);
+    const actualCount = Math.min(count, budget);
+    if (actualCount <= 0) return;
     const geo = new THREE.OctahedronGeometry(0.11, 0);
     const colors = ['#ffe57f', '#fff6cc', '#ffab85', '#ffd06b'];
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < actualCount; i++) {
       const mat = new THREE.MeshBasicMaterial({
         color: colors[i % colors.length],
         transparent: true,
@@ -341,7 +345,7 @@ export class BasePapercraftWorld {
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.copy(origin);
       this.scene.add(mesh);
-      const a = (i / count) * Math.PI * 2;
+      const a = (i / actualCount) * Math.PI * 2;
       const spd = 1.4 + Math.random() * 1.6;
       this.particles.push({
         mesh,
@@ -367,14 +371,19 @@ export class BasePapercraftWorld {
 
     const isNew = !this.discoveredIds.has(id);
     this.discoveredIds.add(id);
+    const isBedtime = this.interactionMode === 'bedtime' || this.bedtimeCalmActive;
     const isEmotional = this.interactionMode === 'emotional' && !this.paused;
-    entry.bounce = isEmotional ? 0.35 : 1.0;
+    entry.bounce = isBedtime ? 0.1 : isEmotional ? 0.32 : 1.0;
     this._refreshBeacons();
 
     const pos = new THREE.Vector3();
     entry.obj.getWorldPosition(pos);
     pos.y += 1.4;
-    this.spawnSparkleBurst(pos, isEmotional ? 6 : 16);
+    if (isBedtime) {
+      this.spawnSparkleBurst(pos, 3);
+    } else {
+      this.spawnSparkleBurst(pos, isEmotional ? 6 : 16);
+    }
     this._onPropEffect(id, pos);
 
     this.onInteract({
@@ -453,7 +462,7 @@ export class BasePapercraftWorld {
     const onPointerEnd = (e) => {
       this.activePointers.delete(e.pointerId);
       if (this.activePointers.size === 0) {
-        if (this.isDragging && !this.wasPinching && this.dragDistance < 10) {
+        if (this.isDragging && !this.wasPinching && this.dragDistance < 8) {
           const rect = this.canvas.getBoundingClientRect();
           if (rect.width > 0 && rect.height > 0) {
             this.pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -721,11 +730,15 @@ export class BasePapercraftWorld {
       this.canvas.style.cursor = hovered ? 'pointer' : this.isDragging ? 'grabbing' : 'grab';
     }
 
+    const isQuietBeacon = this.interactionMode === 'emotional' || this.interactionMode === 'bedtime' || this.bedtimeCalmActive;
     for (const [id, entry] of this.interactableObjects.entries()) {
       if (entry.beacon.visible) {
-        entry.beacon.position.y = entry.beaconBaseY + Math.sin(this.elapsed * 3.0 + id.length) * 0.18;
+        const amp = isQuietBeacon ? 0.08 : 0.18;
+        const speed = isQuietBeacon ? 1.4 : 3.0;
+        entry.beacon.position.y = entry.beaconBaseY + Math.sin(this.elapsed * speed + id.length) * amp;
         this._onBeaconUpdate(id, entry);
-        const s = 0.85 + Math.sin(this.elapsed * 4.2 + id.length) * 0.18;
+        const baseScale = this.interactionMode === 'bedtime' || this.bedtimeCalmActive ? 0.52 : this.interactionMode === 'emotional' ? 0.64 : 0.85;
+        const s = baseScale + Math.sin(this.elapsed * (isQuietBeacon ? 1.8 : 4.2) + id.length) * (isQuietBeacon ? 0.08 : 0.18);
         entry.beacon.scale.setScalar(s);
       }
 

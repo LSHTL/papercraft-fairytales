@@ -1,5 +1,5 @@
-import { BookshelfView } from './ui/bookshelf.js?v=31';
-import { ReaderHUD } from './ui/readerHUD.js?v=31';
+import { BookshelfView } from './ui/bookshelf.js?v=33';
+import { ReaderHUD } from './ui/readerHUD.js?v=33';
 import { CinematicCutscene } from './ui/cinematicCutscene.js?v=22';
 import { getActiveSubtitleSegment } from './ui/subtitleSync.js?v=9';
 import { CozySoundscape } from './audio/soundscape.js?v=28';
@@ -52,6 +52,7 @@ function applyInteractionPriority(mode) {
     paused: 1.0,
     normal: 0.36,
     emotional: 0.14,
+    bedtime: 0.09,
     cutscene: 0.08,
   };
   if (typeof soundscape.setPropSfxVolume === 'function') {
@@ -103,7 +104,7 @@ const voiceManager = new VoiceManager({
     const curScene = state.story && state.story.scenes[state.sceneIndex];
     // Bedtime wind-down hold (e.g. Ch 10 after final "Goodnight"): fade BGM & hold peaceful starry stillness
     if (curScene && curScene.bedtimeHoldSec) {
-      applyInteractionPriority('emotional');
+      applyInteractionPriority(curScene.interactionMode === 'bedtime' ? 'bedtime' : 'emotional');
       if (world && typeof world.enterBedtimeCalm === 'function') {
         world.enterBedtimeCalm();
       }
@@ -227,7 +228,12 @@ function mountWorldForStory(storyId, WorldClass) {
       onInteract: ({ id, isNew, discoveredCount, totalCount }) => {
         state.discoveredCount = discoveredCount;
         state.totalCount = totalCount;
-        soundscape.playPropSfx(id);
+        const sceneCfg = state.story && state.story.scenes[state.sceneIndex];
+        const sfxMode =
+          sceneCfg?.interactionMode === 'bedtime' || activeSceneInteractionMode === 'bedtime'
+            ? 'bedtime'
+            : activeSceneInteractionMode;
+        soundscape.playPropSfx(id, sfxMode);
         readerHUD.update(state);
         readerHUD.showReaction(id, state.lang, isNew);
       },
@@ -311,6 +317,15 @@ function playCueSfx(sfx) {
       break;
     case 'trident_flash':
       soundscape.playTridentFlash();
+      break;
+    case 'castle_bell':
+      soundscape.playCastleBell();
+      break;
+    case 'songbird':
+      soundscape.playSongbirdChirp();
+      break;
+    case 'soft_chime':
+      soundscape.playSoftGlowChime();
       break;
     default:
       break;
@@ -457,7 +472,9 @@ function togglePause() {
     voiceManager.pause();
     soundscape.setPaused(true);
     if (world) world.setPaused(true);
-    applyInteractionPriority('paused');
+    // When paused on a bedtime chapter, keep bedtime prop rules active (no bells / loud pops)
+    const sceneMode = sceneCfg?.interactionMode || 'normal';
+    applyInteractionPriority(sceneMode === 'bedtime' ? 'bedtime' : 'paused');
     cutscenePlayer.setPaused(true);
     readerHUD.update(state);
   } else {
@@ -695,12 +712,16 @@ function playCurrentSceneNarration() {
     (sceneCfg.narration && sceneCfg.narration[state.lang]) ||
     (sceneCfg.subtitle && sceneCfg.subtitle[state.lang]) ||
     '';
+  const langDuration =
+    sceneCfg.syncTimeline && typeof sceneCfg.syncTimeline[state.lang]?.durationSec === 'number'
+      ? sceneCfg.syncTimeline[state.lang].durationSec
+      : sceneCfg.durationSec || 18;
   voiceManager.play({
     audioBasePath: state.story.audioBasePath,
     sceneId: sceneCfg.id,
     lang: state.lang,
     fallbackText,
-    estimatedDurationSec: sceneCfg.durationSec || 18,
+    estimatedDurationSec: langDuration,
   });
 }
 

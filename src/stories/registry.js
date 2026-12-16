@@ -45,7 +45,7 @@ export const STORY_REGISTRY = [
   },
   {
     id: 'little-mermaid',
-    status: 'draft',
+    status: 'published',
     available: true,
     coverPalette: {
       bg: '#2f6f83',
@@ -87,8 +87,8 @@ export const STORY_REGISTRY = [
       en: 'Dive into a hand-painted coral palace and follow the kind little mermaid and her sea turtle friend toward rainbow blessings.',
     },
     loadStory: () => import('../../%E7%BE%8E%E4%BA%BA%E9%AD%9A/story.js?v=2').then((m) => m.littleMermaidStory),
-    loadWorld: () => import('../../%E7%BE%8E%E4%BA%BA%E9%AD%9A/world.js?v=1').then((m) => m.LittleMermaidWorld),
-    loadCutscenes: () => import('../../%E7%BE%8E%E4%BA%BA%E9%AD%9A/cutscenes.js?v=1').then((m) => m.PUPPET_SCENES),
+    loadWorld: () => import('../../%E7%BE%8E%E4%BA%BA%E9%AD%9A/world.js?v=2').then((m) => m.LittleMermaidWorld),
+    loadCutscenes: () => import('../../%E7%BE%8E%E4%BA%BA%E9%AD%9A/cutscenes.js?v=2').then((m) => m.PUPPET_SCENES),
   },
   {
     id: 'cinderella',

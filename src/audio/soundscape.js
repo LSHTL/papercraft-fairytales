@@ -646,10 +646,78 @@ export class CozySoundscape {
     });
   }
 
-  playPropSfx(id) {
+  playSoftGlowChime() {
     this.init();
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
+    const notes = [523.25, 659.25];
+    notes.forEach((f, i) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, now + i * 0.11);
+      gain.gain.setValueAtTime(0.0001, now + i * 0.11);
+      gain.gain.linearRampToValueAtTime(0.075, now + i * 0.11 + 0.05);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.11 + 0.72);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(now + i * 0.11);
+      osc.stop(now + i * 0.11 + 0.76);
+    });
+  }
+
+  playCastleBell() {
+    this.init();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    [783.99, 1046.5, 1318.5].forEach((f, i) => {
+      const t = now + i * 0.16;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(f, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.16, t + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.85);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(t);
+      osc.stop(t + 0.9);
+    });
+  }
+
+  playSongbirdChirp() {
+    this.init();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    [0, 0.15, 0.3].forEach((off, i) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      const base = 1320 + i * 160;
+      osc.frequency.setValueAtTime(base, now + off);
+      osc.frequency.exponentialRampToValueAtTime(base * 1.24, now + off + 0.07);
+      osc.frequency.exponentialRampToValueAtTime(base * 0.96, now + off + 0.12);
+      gain.gain.setValueAtTime(0.0001, now + off);
+      gain.gain.linearRampToValueAtTime(0.13, now + off + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + off + 0.14);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(now + off);
+      osc.stop(now + off + 0.15);
+    });
+  }
+
+  playPropSfx(id, mode = 'normal') {
+    this.init();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+
+    // Bedtime calm mode: NEVER play bells, loud bird chirps, or sharp pops — only hushed warm glow chime!
+    if (mode === 'bedtime') {
+      this.playSoftGlowChime();
+      return;
+    }
 
     if (id === 'wolf_actor') {
       // Playful huff & puff wind whoosh
@@ -746,6 +814,29 @@ export class CozySoundscape {
 
     if (id === 'golden_shell_prop' || id === 'golden_shell_stardust' || id === 'coral_palace') {
       this.playShellShatter();
+      return;
+    }
+
+    if (id === 'woodland_songbird') {
+      if (mode === 'emotional') {
+        this.playSoftGlowChime();
+      } else {
+        this.playSongbirdChirp();
+      }
+      return;
+    }
+
+    if (id === 'sun_banner_castle') {
+      if (mode === 'emotional') {
+        this.playSoftGlowChime();
+      } else {
+        this.playCastleBell();
+      }
+      return;
+    }
+
+    if (id === 'magic_golden_flower' || id === 'royal_cradle_sun' || id === 'floating_lanterns' || id === 'paper_moon') {
+      this.playSoftGlowChime();
       return;
     }
 
