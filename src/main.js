@@ -1,9 +1,9 @@
-import { BookshelfView } from './ui/bookshelf.js?v=23';
-import { ReaderHUD } from './ui/readerHUD.js?v=23';
+import { BookshelfView } from './ui/bookshelf.js?v=31';
+import { ReaderHUD } from './ui/readerHUD.js?v=31';
 import { CinematicCutscene } from './ui/cinematicCutscene.js?v=22';
 import { getActiveSubtitleSegment } from './ui/subtitleSync.js?v=9';
-import { CozySoundscape } from './audio/soundscape.js?v=17';
-import { VoiceManager } from './audio/voiceManager.js?v=22';
+import { CozySoundscape } from './audio/soundscape.js?v=28';
+import { VoiceManager } from './audio/voiceManager.js?v=27';
 
 const state = {
   view: 'bookshelf', // 'bookshelf' | 'reader'
@@ -40,9 +40,30 @@ const transitionOverlay = document.getElementById('bookTransition');
 
 const soundscape = new CozySoundscape();
 
+let activeSceneInteractionMode = 'normal';
+let postCutsceneSyncedForTurn = false;
+
+function applyInteractionPriority(mode) {
+  activeSceneInteractionMode = mode || 'normal';
+  if (world && typeof world.setInteractionMode === 'function') {
+    world.setInteractionMode(activeSceneInteractionMode);
+  }
+  const volMap = {
+    paused: 1.0,
+    normal: 0.36,
+    emotional: 0.14,
+    cutscene: 0.08,
+  };
+  if (typeof soundscape.setPropSfxVolume === 'function') {
+    soundscape.setPropSfxVolume(volMap[activeSceneInteractionMode] ?? 0.36);
+  }
+}
+
 const cutscenePlayer = new CinematicCutscene(cinemaEl, {
   onClose: () => {
     cutsceneDismissedForTurn = true;
+    const sceneCfg = state.story && state.story.scenes[state.sceneIndex];
+    applyInteractionPriority(state.isPaused ? 'paused' : (sceneCfg?.interactionMode || 'normal'));
   },
   onReplay: () => {
     goToScene(state.sceneIndex, { silentPageTurn: true, immediateCutscene: true });
@@ -71,10 +92,26 @@ const voiceManager = new VoiceManager({
     if (cutscenePlayer.active) {
       cutscenePlayer.setProgress(1.0);
       setTimeout(() => {
-        if (cutscenePlayer.active) cutscenePlayer.close();
+        if (cutscenePlayer.active) {
+          cutscenePlayer.close();
+          const sc = state.story && state.story.scenes[state.sceneIndex];
+          applyInteractionPriority(state.isPaused ? 'paused' : (sc?.interactionMode || 'normal'));
+        }
       }, 950);
     }
     clearTimeout(autoAdvanceTimer);
+    const curScene = state.story && state.story.scenes[state.sceneIndex];
+    // Bedtime wind-down hold (e.g. Ch 10 after final "Goodnight"): fade BGM & hold peaceful starry stillness
+    if (curScene && curScene.bedtimeHoldSec) {
+      applyInteractionPriority('emotional');
+      if (world && typeof world.enterBedtimeCalm === 'function') {
+        world.enterBedtimeCalm();
+      }
+      if (typeof soundscape.fadeOutBgm === 'function') {
+        soundscape.fadeOutBgm(curScene.bedtimeHoldSec);
+      }
+      return;
+    }
     if (
       state.view === 'reader' &&
       state.autoPlay &&
@@ -109,9 +146,32 @@ function disposeCurrentWorld() {
 }
 
 // Graceful 2D fallback stage if WebGL is disabled or exhausted in the user's browser
-function createFallback2DWorld(canvas) {
+function createFallback2DWorld(canvas, errReason = '') {
   const ctx = canvas.getContext('2d');
   let activeLighting = { skyTop: '#f8e7c2', skyBottom: '#fdf2db' };
+  const isWebGLErr = /webgl/i.test(String(errReason));
+
+  let noticeEl = document.getElementById('webglNoticeCard');
+  if (!noticeEl && canvas.parentElement) {
+    noticeEl = document.createElement('div');
+    noticeEl.id = 'webglNoticeCard';
+    noticeEl.style.cssText =
+      'position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);z-index:8;max-width:min(90vw,480px);background:rgba(255,250,238,0.95);color:#4a3122;border:2px solid #d4a75a;border-radius:18px;padding:18px 22px;box-shadow:0 16px 36px rgba(68,43,24,0.22);text-align:center;line-height:1.65;font-size:14px;';
+    noticeEl.innerHTML = isWebGLErr
+      ? `<div style="font-weight:800;font-size:16px;margin-bottom:6px;color:#b84b36;">⚠️ 瀏覽器目前停用了 3D WebGL 渲染</div>
+         <div>您的 Chrome 可能關閉了「圖形加速」或 GPU 記憶體暫時滿載，因此無法顯示 3D 紙雕場景。</div>
+         <div style="margin-top:8px;text-align:left;background:#f6ead2;padding:10px 12px;border-radius:10px;font-size:13px;">
+           <strong>修復方法（10 秒恢復 3D 畫面）：</strong><br/>
+           1. 在 Chrome 網址列開啟 <code>chrome://settings/system</code><br/>
+           2. 開啟「<strong>在可用時使用圖形加速</strong>」並按「重新啟動」<br/>
+           3. 或改用 <strong>Safari</strong> 打開測試
+         </div>
+         <div style="margin-top:6px;font-size:11px;opacity:0.65;">詳細原因：${String(errReason)}</div>`
+      : `<div style="font-weight:800;font-size:16px;margin-bottom:6px;color:#b84b36;">⚠️ 3D 舞台載入異常</div>
+         <div style="font-size:12.5px;word-break:break-all;">${String(errReason)}</div>`;
+    canvas.parentElement.appendChild(noticeEl);
+  }
+
   const draw = () => {
     if (!ctx) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -151,6 +211,7 @@ function createFallback2DWorld(canvas) {
     },
     dispose: () => {
       window.removeEventListener('resize', onResize);
+      if (noticeEl) noticeEl.remove();
     },
   };
 }
@@ -180,7 +241,7 @@ function mountWorldForStory(storyId, WorldClass) {
       canvasEl.replaceWith(freshCanvas);
       canvasEl = freshCanvas;
     }
-    world = createFallback2DWorld(canvasEl);
+    world = createFallback2DWorld(canvasEl, webglErr?.message || String(webglErr));
   }
   activeWorldStoryId = storyId;
   state.discoveredCount = world.discoveredIds.size;
@@ -230,6 +291,27 @@ function playCueSfx(sfx) {
     case 'sparkle':
       soundscape.playSparkle();
       break;
+    case 'mermaid_song':
+      soundscape.playMermaidSong({ lullaby: false });
+      break;
+    case 'mermaid_song_lullaby':
+      soundscape.playMermaidSong({ lullaby: true });
+      break;
+    case 'ocean_wave':
+      soundscape.playOceanWave();
+      break;
+    case 'firework_pop':
+      soundscape.playFireworkPop();
+      break;
+    case 'seagull_call':
+      soundscape.playSeagullCall();
+      break;
+    case 'shell_shatter':
+      soundscape.playShellShatter();
+      break;
+    case 'trident_flash':
+      soundscape.playTridentFlash();
+      break;
     default:
       break;
   }
@@ -238,6 +320,9 @@ function playCueSfx(sfx) {
 function dispatchCue(cue, idx) {
   if (firedCueSet.has(idx)) return;
   firedCueSet.add(idx);
+  if (cue.interactionMode && !state.isPaused && !cutscenePlayer.active) {
+    applyInteractionPriority(cue.interactionMode);
+  }
   if (world) {
     world.executeCue(cue);
   }
@@ -246,10 +331,30 @@ function dispatchCue(cue, idx) {
   }
 }
 
+function getSceneActiveCues(sceneCfg) {
+  if (sceneCfg.syncTimeline && sceneCfg.syncTimeline[state.lang]?.cues) {
+    return sceneCfg.syncTimeline[state.lang].cues;
+  }
+  return sceneCfg.cues || [];
+}
+
+function getSceneCutsceneWindow(sceneCfg) {
+  const cs = sceneCfg.cutscene;
+  if (!cs) return null;
+  const langWin = sceneCfg.syncTimeline && sceneCfg.syncTimeline[state.lang]?.cutscene;
+  if (langWin && typeof langWin.startSec === 'number' && typeof langWin.endSec === 'number') {
+    return { mode: 'sec', start: langWin.startSec, end: langWin.endSec };
+  }
+  if (typeof cs.startSec === 'number' && typeof cs.endSec === 'number') {
+    return { mode: 'sec', start: cs.startSec, end: cs.endSec };
+  }
+  return { mode: 'norm', start: cs.triggerAt, end: cs.endAt || 0.96 };
+}
+
 function flushRemainingCues() {
   if (!state.story) return;
   const sceneCfg = state.story.scenes[state.sceneIndex];
-  const cues = sceneCfg.cues || [];
+  const cues = getSceneActiveCues(sceneCfg);
   cues.forEach((cue, idx) => dispatchCue(cue, idx));
 }
 
@@ -278,24 +383,31 @@ function startCueSyncLoop() {
       return;
     }
     const sceneCfg = state.story.scenes[state.sceneIndex];
-    const cues = sceneCfg.cues || [];
+    const cues = getSceneActiveCues(sceneCfg);
     const progress = voiceManager.getProgress();
+    const curSec = voiceManager.getCurrentTimeSec();
 
     syncLiveSubtitles(sceneCfg, progress);
 
     for (let i = 0; i < cues.length; i++) {
-      if (!firedCueSet.has(i) && progress >= cues[i].at) {
-        dispatchCue(cues[i], i);
+      if (firedCueSet.has(i)) continue;
+      const cue = cues[i];
+      const ready = typeof cue.atSec === 'number' ? curSec >= cue.atSec : progress >= cue.at;
+      if (ready) {
+        dispatchCue(cue, i);
       }
     }
 
-    // Single-Scene 2D Layered Animation timeline sync: ONLY plays during the exact voiceover highlight window!
-    if (sceneCfg.cutscene && !cutsceneDismissedForTurn) {
-      const startAt = cutsceneStartOverride !== null ? cutsceneStartOverride : sceneCfg.cutscene.triggerAt;
-      const endAt = sceneCfg.cutscene.endAt || 0.96;
+    // Single-Scene 2D Layered Animation timeline sync: locked to actual audio playback clock!
+    const win = getSceneCutsceneWindow(sceneCfg);
+    if (sceneCfg.cutscene && win && !cutsceneDismissedForTurn) {
+      const clockVal = win.mode === 'sec' ? curSec : progress;
+      const startAt = cutsceneStartOverride !== null ? cutsceneStartOverride : win.start;
+      const endAt = win.end;
 
-      if (!cutsceneOpenedForTurn && progress >= startAt && progress < endAt) {
+      if (!cutsceneOpenedForTurn && clockVal >= startAt && clockVal < endAt) {
         cutsceneOpenedForTurn = true;
+        applyInteractionPriority('cutscene');
         cutscenePlayer.open(sceneCfg.cutscene, {
           scene: sceneCfg,
           lang: state.lang,
@@ -303,15 +415,23 @@ function startCueSyncLoop() {
           onShotSfx: (sfx) => playCueSfx(sfx),
         });
         cutscenePlayer.setLiveSubtitle(state.livePrimarySubtitle, state.liveSecondarySubtitle);
+        // Silently advance 3D background stage to post-cutscene state so return to 3D is 100% seamless!
+        if (!postCutsceneSyncedForTurn && sceneCfg.cutscene.background3DCues && world) {
+          postCutsceneSyncedForTurn = true;
+          for (const bgCue of sceneCfg.cutscene.background3DCues) {
+            world.executeCue(bgCue);
+          }
+        }
       }
 
       if (cutscenePlayer.active) {
         const span = Math.max(0.05, endAt - startAt);
-        const norm = (progress - startAt) / span;
+        const norm = (clockVal - startAt) / span;
         cutscenePlayer.setProgress(norm);
-        if (progress >= endAt) {
+        if (clockVal >= endAt) {
           cutscenePlayer.close();
           cutsceneDismissedForTurn = true;
+          applyInteractionPriority(sceneCfg.interactionMode || 'normal');
         }
       }
     }
@@ -330,12 +450,14 @@ function stopCueSyncLoop() {
 
 function togglePause() {
   if (state.view !== 'reader' || !state.story) return;
+  const sceneCfg = state.story.scenes[state.sceneIndex];
   if (!state.isPaused) {
     state.isPaused = true;
     clearTimeout(autoAdvanceTimer);
     voiceManager.pause();
     soundscape.setPaused(true);
     if (world) world.setPaused(true);
+    applyInteractionPriority('paused');
     cutscenePlayer.setPaused(true);
     readerHUD.update(state);
   } else {
@@ -346,6 +468,7 @@ function togglePause() {
     state.isPaused = false;
     soundscape.setPaused(false);
     if (world) world.setPaused(false);
+    applyInteractionPriority(cutscenePlayer.active ? 'cutscene' : (sceneCfg?.interactionMode || 'normal'));
     voiceManager.resume();
     cutscenePlayer.setPaused(false);
     readerHUD.update(state);
@@ -532,6 +655,7 @@ function goToScene(index, { silentPageTurn = false, immediateCutscene = false } 
   firedCueSet = new Set();
   cutsceneDismissedForTurn = false;
   cutsceneOpenedForTurn = false;
+  postCutsceneSyncedForTurn = false;
   cutsceneStartOverride = immediateCutscene ? 0.0 : null;
   cutscenePlayer.setPaused(false);
   cutscenePlayer.close();
@@ -545,15 +669,21 @@ function goToScene(index, { silentPageTurn = false, immediateCutscene = false } 
 
   const sceneCfg = state.story.scenes[clamped];
   world.applyScene(sceneCfg, clamped);
+  applyInteractionPriority(sceneCfg.interactionMode || 'normal');
   soundscape.setSceneMood(clamped);
 
-  const initProgress = immediateCutscene && sceneCfg.cutscene ? sceneCfg.cutscene.triggerAt : 0;
+  const win = getSceneCutsceneWindow(sceneCfg);
+  const initProgress = immediateCutscene && sceneCfg.cutscene ? (sceneCfg.cutscene.triggerAt || 0) : 0;
   syncLiveSubtitles(sceneCfg, initProgress);
   readerHUD.update(state);
   playCurrentSceneNarration();
-  if (immediateCutscene && sceneCfg.cutscene) {
-    cutsceneStartOverride = sceneCfg.cutscene.triggerAt;
-    voiceManager.seekToProgress(sceneCfg.cutscene.triggerAt);
+  if (immediateCutscene && win) {
+    cutsceneStartOverride = win.start;
+    if (win.mode === 'sec') {
+      voiceManager.seekToSec(win.start);
+    } else {
+      voiceManager.seekToProgress(win.start);
+    }
   }
   startCueSyncLoop();
 }
@@ -574,21 +704,30 @@ function playCurrentSceneNarration() {
   });
 }
 
-// Keyboard shortcuts for smooth storybook reading
+// Keyboard shortcuts for smooth storybook reading (Space ALWAYS toggles pause/resume!)
 window.addEventListener('keydown', (e) => {
   if (state.view !== 'reader' || !state.story) return;
+  const tag = e.target && e.target.tagName ? e.target.tagName.toUpperCase() : '';
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target && e.target.isContentEditable)) return;
+
+  if (e.code === 'Space' || e.key === ' ') {
+    e.preventDefault();
+    if (document.activeElement && document.activeElement.tagName === 'BUTTON') {
+      document.activeElement.blur();
+    }
+    togglePause();
+    return;
+  }
   if (e.key === 'Escape' && cutscenePlayer.active) {
     cutscenePlayer.close();
     cutsceneDismissedForTurn = true;
+    applyInteractionPriority(state.isPaused ? 'paused' : (state.story.scenes[state.sceneIndex]?.interactionMode || 'normal'));
     return;
   }
   if (e.key === 'ArrowRight') {
     if (state.sceneIndex < state.story.scenes.length - 1) goToScene(state.sceneIndex + 1);
   } else if (e.key === 'ArrowLeft') {
     if (state.sceneIndex > 0) goToScene(state.sceneIndex - 1);
-  } else if (e.key === ' ' && e.target.tagName !== 'BUTTON') {
-    e.preventDefault();
-    togglePause();
   }
 });
 

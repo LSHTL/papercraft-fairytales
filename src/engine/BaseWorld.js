@@ -108,6 +108,11 @@ export class BasePapercraftWorld {
     this.currentWindowGlow = 0.12;
     this.currentStarsOpacity = 0;
     this.currentSceneIndex = 0;
+    this.activeSceneCfg = null;
+    this.interactionMode = 'normal'; // 'normal' | 'emotional' | 'cutscene' | 'paused'
+    this.propCooldownMs = 1500;
+    this.propLastClick = new Map();
+    this.bedtimeCalmActive = false;
 
     this.raycaster = new THREE.Raycaster();
     this.pointerNDC = new THREE.Vector2(-99, -99);
@@ -161,17 +166,48 @@ export class BasePapercraftWorld {
     });
   }
 
+  setInteractionMode(mode) {
+    this.interactionMode = mode || 'normal';
+    if (this.interactionMode === 'cutscene') {
+      this.hoveredId = null;
+      this.canvas.style.cursor = 'default';
+    }
+  }
+
+  setCameraTarget(cam) {
+    if (!cam) return;
+    this.camTargetPos.set(cam.x, cam.y, cam.z);
+    this.camTargetLook.set(cam.lookX, cam.lookY, cam.lookZ);
+  }
+
+  _applyResponsiveSceneCamera(sceneCfg) {
+    if (!sceneCfg) return;
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    const usePortrait = aspect < 0.85 && sceneCfg.portraitCamera;
+    const cam = usePortrait ? sceneCfg.portraitCamera : sceneCfg.camera;
+    if (cam) {
+      this.setCameraTarget(cam);
+    }
+    this._usingPortraitCamera = Boolean(usePortrait);
+  }
+
+  enterBedtimeCalm() {
+    this.bedtimeCalmActive = true;
+    this._onBedtimeCalm();
+  }
+
+  _onBedtimeCalm() {}
+
   applyScene(sceneCfg, sceneIndex) {
     this.currentSceneIndex = sceneIndex;
+    this.activeSceneCfg = sceneCfg;
+    this.bedtimeCalmActive = false;
 
-    // Camera target
-    const c = sceneCfg.camera;
-    if (c) {
-      this.camTargetPos.set(c.x, c.y, c.z);
-      this.camTargetLook.set(c.lookX, c.lookY, c.lookZ);
-    }
+    // Camera target (auto-selects dedicated Phone Portrait framing when provided!)
+    this._applyResponsiveSceneCamera(sceneCfg);
     this.dragOffset.yaw *= 0.25;
     this.dragOffset.pitch *= 0.25;
+    this.zoomFactor = 1.0;
 
     // Lighting & Sky CSS variables
     const l = sceneCfg.lighting;
@@ -319,18 +355,26 @@ export class BasePapercraftWorld {
   }
 
   triggerPropInteraction(id) {
+    if (this.interactionMode === 'cutscene') return;
     const entry = this.interactableObjects.get(id);
     if (!entry) return;
 
+    // Per-prop 1.5s cooldown prevents SFX stacking, particle flood & animation glitches
+    const nowMs = performance.now();
+    const lastMs = this.propLastClick.get(id) || 0;
+    if (nowMs - lastMs < this.propCooldownMs) return;
+    this.propLastClick.set(id, nowMs);
+
     const isNew = !this.discoveredIds.has(id);
     this.discoveredIds.add(id);
-    entry.bounce = 1.0;
+    const isEmotional = this.interactionMode === 'emotional' && !this.paused;
+    entry.bounce = isEmotional ? 0.35 : 1.0;
     this._refreshBeacons();
 
     const pos = new THREE.Vector3();
     entry.obj.getWorldPosition(pos);
     pos.y += 1.4;
-    this.spawnSparkleBurst(pos, 16);
+    this.spawnSparkleBurst(pos, isEmotional ? 6 : 16);
     this._onPropEffect(id, pos);
 
     this.onInteract({
@@ -459,6 +503,7 @@ export class BasePapercraftWorld {
   }
 
   _handleClick() {
+    if (this.interactionMode === 'cutscene') return;
     const id = this._pickInteractable();
     if (!id) return;
     if (this._onCustomClick(id)) return;
@@ -472,6 +517,9 @@ export class BasePapercraftWorld {
     const aspect = w / Math.max(1, h);
 
     // Automatic FOV & camera pullback for Phone Portrait, iPad Portrait, and Desktop/Landscape
+    if (this.activeSceneCfg) {
+      this._applyResponsiveSceneCamera(this.activeSceneCfg);
+    }
     if (aspect >= 1.32) {
       this.camera.fov = 36;
       this.responsiveDistScale = 1.0;
@@ -481,8 +529,9 @@ export class BasePapercraftWorld {
       this.responsiveDistScale = THREE.MathUtils.lerp(1.0, 1.12, t);
     } else {
       const t = THREE.MathUtils.clamp((0.85 - aspect) / (0.85 - 0.45), 0, 1);
-      this.camera.fov = THREE.MathUtils.lerp(44, 54, t);
-      this.responsiveDistScale = THREE.MathUtils.lerp(1.12, 1.28, t);
+      // When a scene defines dedicated portraitCamera, keep tight subject framing instead of shrinking whole board!
+      this.camera.fov = this._usingPortraitCamera ? 42 : THREE.MathUtils.lerp(44, 54, t);
+      this.responsiveDistScale = this._usingPortraitCamera ? 1.0 : THREE.MathUtils.lerp(1.12, 1.28, t);
     }
 
     this.camera.aspect = aspect;
@@ -654,12 +703,15 @@ export class BasePapercraftWorld {
       dt * 1.8
     );
     if (this.starField) {
+      const twinkleSpeed = this.bedtimeCalmActive ? 0.85 : 2.6;
+      const twinkleAmp = this.bedtimeCalmActive ? 0.1 : 0.22;
       this.starField.material.opacity =
-        this.currentStarsOpacity * (0.78 + Math.sin(this.elapsed * 2.6) * 0.22);
+        this.currentStarsOpacity * ((1 - twinkleAmp) + Math.sin(this.elapsed * twinkleSpeed) * twinkleAmp);
     }
     if (this.moonMat && this.moonGroup) {
       this.moonMat.opacity = Math.max(0, (this.currentStarsOpacity - 0.35) * 1.55);
-      this.moonGroup.position.y = 8.2 + Math.sin(this.elapsed * 1.1) * 0.18;
+      const bobAmp = this.bedtimeCalmActive ? 0.05 : 0.18;
+      this.moonGroup.position.y = 8.2 + Math.sin(this.elapsed * (this.bedtimeCalmActive ? 0.45 : 1.1)) * bobAmp;
     }
 
     // 4. Interactive hover & bounce feedback + gentle golden sparkle beacons
@@ -703,14 +755,22 @@ export class BasePapercraftWorld {
       dt * 2.0
     );
 
+    // Smoothly return user camera orbit/zoom back to story framing after resuming from pause
+    if (!this.isDragging && !this.wasPinching) {
+      this.dragOffset.yaw = THREE.MathUtils.lerp(this.dragOffset.yaw, 0, Math.min(1, dt * 1.6));
+      this.dragOffset.pitch = THREE.MathUtils.lerp(this.dragOffset.pitch, 0, Math.min(1, dt * 1.6));
+      this.zoomFactor = THREE.MathUtils.lerp(this.zoomFactor, 1.0, Math.min(1, dt * 1.4));
+    }
+
     // 7. Smooth 3/4 Diorama Camera with gentle user drag orbit + pinch/wheel zoom + device adaptation
-    this.camCurrentLook.lerp(this.camTargetLook, dt * 2.6);
+    const camLerp = this.bedtimeCalmActive ? dt * 0.65 : dt * 2.6;
+    this.camCurrentLook.lerp(this.camTargetLook, camLerp);
     const offset = this.camTargetPos.clone().sub(this.camTargetLook);
     offset.multiplyScalar(this.responsiveDistScale * this.zoomFactor);
     offset.applyAxisAngle(this._upVec, this.dragOffset.yaw);
     offset.y = THREE.MathUtils.clamp(offset.y + this.dragOffset.pitch, 5.5, 24.0);
     const desiredCam = this.camCurrentLook.clone().add(offset);
-    this.camera.position.lerp(desiredCam, dt * 2.8);
+    this.camera.position.lerp(desiredCam, this.bedtimeCalmActive ? dt * 0.65 : dt * 2.8);
     this.camera.lookAt(this.camCurrentLook);
   }
 }

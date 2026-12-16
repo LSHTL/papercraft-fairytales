@@ -193,9 +193,29 @@ export class VoiceManager {
     }
   }
 
-  // Returns normalized playback progress [0..1] locked to real MP3 audio time (or smooth timer fallback)
-  getProgress() {
-    if (this.hasEnded) return 1.0;
+  // Seek audio or virtual timer to an exact time in seconds (Audio-Master Sync)
+  seekToSec(sec) {
+    const dur = this.getDurationSec();
+    const clamped = Math.max(0, Math.min(Math.max(0.1, dur - 0.1), sec));
+    this.fallbackStartMs = performance.now() - clamped * 1000;
+    this.accumulatedPauseMs = 0;
+    if (this.usingAudioFile && this.audio) {
+      const applySeek = () => {
+        if (Number.isFinite(this.audio.duration) && this.audio.duration > 0.5) {
+          this.audio.currentTime = Math.min(this.audio.duration - 0.1, clamped);
+        }
+      };
+      if (this.audio.readyState >= 1) {
+        applySeek();
+      } else {
+        this.audio.addEventListener('loadedmetadata', applySeek, { once: true });
+      }
+    }
+  }
+
+  // Exact current playback time in seconds (single master clock for audio-visual sync)
+  getCurrentTimeSec() {
+    if (this.hasEnded) return this.getDurationSec();
     if (
       this.voiceEnabled &&
       this.usingAudioFile &&
@@ -203,12 +223,32 @@ export class VoiceManager {
       Number.isFinite(this.audio.duration) &&
       this.audio.duration > 0.5
     ) {
-      return Math.max(0, Math.min(1, this.audio.currentTime / this.audio.duration));
+      return Math.max(0, this.audio.currentTime);
     }
-    // Smooth virtual narration clock when muted, loading metadata, or using Web Speech fallback
     const now = this.isPaused ? this.pausedAtMs : performance.now();
     const elapsed = Math.max(0, now - this.fallbackStartMs - this.accumulatedPauseMs);
-    return Math.max(0, Math.min(1, elapsed / this.fallbackDurationMs));
+    return Math.min(this.fallbackDurationMs / 1000, elapsed / 1000);
+  }
+
+  getDurationSec() {
+    if (
+      this.voiceEnabled &&
+      this.usingAudioFile &&
+      this.audio &&
+      Number.isFinite(this.audio.duration) &&
+      this.audio.duration > 0.5
+    ) {
+      return this.audio.duration;
+    }
+    return this.fallbackDurationMs / 1000;
+  }
+
+  // Returns normalized playback progress [0..1] locked to real MP3/M4A audio time (or smooth timer fallback)
+  getProgress() {
+    if (this.hasEnded) return 1.0;
+    const dur = this.getDurationSec();
+    if (dur <= 0.05) return 0;
+    return Math.max(0, Math.min(1, this.getCurrentTimeSec() / dur));
   }
 
   _speakFallback(text, lang, token) {

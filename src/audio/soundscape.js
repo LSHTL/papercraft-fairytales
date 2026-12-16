@@ -16,6 +16,32 @@ export class CozySoundscape {
     this.step = 0;
     this.isDucked = false;
     this.isPaused = false;
+    this.propSfxScale = 1.0;
+  }
+
+  // Attenuate interactive prop SFX during active narration/emotional scenes; full 1.0 when paused!
+  setPropSfxVolume(scale = 1.0) {
+    this.propSfxScale = Math.max(0.05, Math.min(1.0, scale));
+    if (this.ctx && this.sfxGain) {
+      const now = this.ctx.currentTime;
+      this.sfxGain.gain.cancelScheduledValues(now);
+      this.sfxGain.gain.setTargetAtTime(0.55 * this.propSfxScale, now, 0.08);
+    }
+  }
+
+  // Smooth bedtime BGM & ambient fade-out after final "Goodnight"
+  fadeOutBgm(durationSec = 5.5) {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const tau = Math.max(0.4, durationSec / 3.2);
+    if (this.bgmGain) {
+      this.bgmGain.gain.cancelScheduledValues(now);
+      this.bgmGain.gain.setTargetAtTime(0.0001, now, tau);
+    }
+    if (this.ambientGain) {
+      this.ambientGain.gain.cancelScheduledValues(now);
+      this.ambientGain.gain.setTargetAtTime(0.0001, now, tau);
+    }
   }
 
   setPaused(paused) {
@@ -518,6 +544,108 @@ export class CozySoundscape {
     osc.stop(now + 0.36);
   }
 
+  // Original recurring Mermaid core singing melody (shared across Ch 1, 3, 7, 9 & slow lullaby Ch 10!)
+  playMermaidSong({ lullaby = false } = {}) {
+    this.init();
+    if (!this.ctx) return;
+    const notes = [523.25, 659.25, 783.99, 880.0, 783.99, 659.25, 587.33, 523.25];
+    const stepSec = lullaby ? 0.42 : 0.27;
+    const vol = lullaby ? 0.12 : 0.16;
+    notes.forEach((f, i) => {
+      const t = this.ctx.currentTime + i * stepSec;
+      const osc = this.ctx.createOscillator();
+      const harm = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, t);
+      harm.type = 'triangle';
+      harm.frequency.setValueAtTime(f * 2, t);
+      const hGain = this.ctx.createGain();
+      hGain.gain.value = 0.08;
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(vol, t + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + stepSec * 2.1);
+      osc.connect(gain);
+      harm.connect(hGain);
+      hGain.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(t);
+      harm.start(t);
+      osc.stop(t + stepSec * 2.2);
+      harm.stop(t + stepSec * 2.2);
+    });
+  }
+
+  playOceanWave() {
+    this._playNoiseBurst({ duration: 0.95, freq: 520, sweepTo: 240, q: 0.75, vol: 0.22 });
+  }
+
+  playFireworkPop() {
+    this._playNoiseBurst({ duration: 0.22, freq: 1400, sweepTo: 500, q: 1.1, vol: 0.22 });
+    this.playSparkle();
+  }
+
+  playSeagullCall() {
+    this.init();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    [0, 0.22].forEach((off) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(1180, now + off);
+      osc.frequency.exponentialRampToValueAtTime(1620, now + off + 0.08);
+      osc.frequency.exponentialRampToValueAtTime(980, now + off + 0.18);
+      gain.gain.setValueAtTime(0.0001, now + off);
+      gain.gain.linearRampToValueAtTime(0.14, now + off + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + off + 0.2);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(now + off);
+      osc.stop(now + off + 0.22);
+    });
+  }
+
+  playShellShatter() {
+    this.init();
+    if (!this.ctx) return;
+    const chime = [1318.5, 1567.98, 2093.0, 2637.02];
+    chime.forEach((f, i) => {
+      const t = this.ctx.currentTime + i * 0.045;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.16, t + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(t);
+      osc.stop(t + 0.6);
+    });
+  }
+
+  playTridentFlash() {
+    this.init();
+    if (!this.ctx) return;
+    const chord = [392.0, 523.25, 659.25, 1046.5];
+    chord.forEach((f, i) => {
+      const t = this.ctx.currentTime + i * 0.05;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(f, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.18, t + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(t);
+      osc.stop(t + 0.95);
+    });
+  }
+
   playPropSfx(id) {
     this.init();
     if (!this.ctx) return;
@@ -593,6 +721,31 @@ export class CozySoundscape {
         osc.start(now + off);
         osc.stop(now + off + 0.15);
       });
+      return;
+    }
+
+    if (id === 'firework_lantern') {
+      this.playFireworkPop();
+      return;
+    }
+
+    if (id === 'seagull_friend') {
+      this.playSeagullCall();
+      return;
+    }
+
+    if (id === 'sandy_beach' || id === 'lake_rowboat' || id === 'kelp_forest') {
+      this.playOceanWave();
+      return;
+    }
+
+    if (id === 'king_trident') {
+      this.playTridentFlash();
+      return;
+    }
+
+    if (id === 'golden_shell_prop' || id === 'golden_shell_stardust' || id === 'coral_palace') {
+      this.playShellShatter();
       return;
     }
 

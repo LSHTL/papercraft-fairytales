@@ -44,9 +44,56 @@ export const STORY_REGISTRY = [
     loadCutscenes: () => import('../../%E4%B8%89%E9%9A%BB%E5%B0%8F%E8%B1%AC/cutscenes.js?v=23').then((m) => m.PUPPET_SCENES),
   },
   {
+    id: 'little-mermaid',
+    status: 'draft',
+    available: true,
+    coverPalette: {
+      bg: '#2f6f83',
+      accent: '#f4d898',
+      ribbon: '#e28478',
+      spine: '#1f4f61',
+    },
+    coverSvg: `
+      <svg viewBox="0 0 180 140" class="book-emblem" aria-hidden="true">
+        <defs>
+          <radialGradient id="pearlGlow" cx="50%" cy="34%" r="54%">
+            <stop offset="0%" stop-color="#fff6cc" stop-opacity="0.92"/>
+            <stop offset="100%" stop-color="#f4d898" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <circle cx="90" cy="46" r="46" fill="url(#pearlGlow)"/>
+        <path d="M54 96 L58 50 Q90 20 122 50 L126 96 Z" fill="#f7ead2" stroke="#3c2b22" stroke-width="2.4"/>
+        <circle cx="90" cy="30" r="8" fill="#fff8dc" stroke="#3c2b22" stroke-width="2"/>
+        <path d="M78 96 L78 72 A12 12 0 0 1 102 72 L102 96 Z" fill="#ffe59c" stroke="#3c2b22" stroke-width="2"/>
+        <path d="M12 110 Q50 92 90 106 T168 104 L168 132 L12 132 Z" fill="#59b0c2" stroke="#3c2b22" stroke-width="2.4"/>
+        <path d="M70 112 Q90 98 110 112 Q122 104 126 118 Q106 126 90 118 Q74 126 54 118 Q58 104 70 112 Z" fill="#47b7b4" stroke="#3c2b22" stroke-width="2.2"/>
+        <path d="M138 78 C148 82 148 96 138 102 C128 96 128 82 138 78 Z" fill="#f8d367" stroke="#3c2b22" stroke-width="2"/>
+        <circle cx="38" cy="40" r="2.8" fill="#fff4c4"/>
+        <circle cx="144" cy="36" r="3.2" fill="#fff4c4"/>
+      </svg>`,
+    title: {
+      yue: '美人魚',
+      cmn: '美人鱼',
+      en: 'The Little Mermaid',
+    },
+    subtitle: {
+      yue: '經典溫馨圓滿版・立體紙雕繪本',
+      cmn: '经典温馨圆满版・立体纸雕绘本',
+      en: 'Warm Classic Edition · Papercraft Pop-Up',
+    },
+    blurb: {
+      yue: '潛入珍珠珊瑚宮殿，跟隨小美人魚與小海龜展開溫柔善良的海洋奇旅，迎向七色彩虹與星夜搖籃曲。',
+      cmn: '潜入珍珠珊瑚宫殿，跟随小美人鱼与小海龟展开温柔善良的海洋奇旅，迎向七色彩虹与星夜摇篮曲。',
+      en: 'Dive into a hand-painted coral palace and follow the kind little mermaid and her sea turtle friend toward rainbow blessings.',
+    },
+    loadStory: () => import('../../%E7%BE%8E%E4%BA%BA%E9%AD%9A/story.js?v=2').then((m) => m.littleMermaidStory),
+    loadWorld: () => import('../../%E7%BE%8E%E4%BA%BA%E9%AD%9A/world.js?v=1').then((m) => m.LittleMermaidWorld),
+    loadCutscenes: () => import('../../%E7%BE%8E%E4%BA%BA%E9%AD%9A/cutscenes.js?v=1').then((m) => m.PUPPET_SCENES),
+  },
+  {
     id: 'cinderella',
-    status: 'coming_soon',
-    available: false,
+    status: 'published',
+    available: true,
     coverPalette: {
       bg: '#4d658d',
       accent: '#f2d99b',
@@ -59,20 +106,18 @@ export const STORY_REGISTRY = [
       en: 'Cinderella',
     },
     subtitle: {
-      yue: '星光南瓜馬車立體繪本',
-      cmn: '星光南瓜马车立体绘本',
-      en: 'A Starlit Pumpkin Carriage Tale',
+      yue: '星光南瓜馬車・立體紙雕繪本',
+      cmn: '星光南瓜马车・立体纸雕绘本',
+      en: 'Starlit Pumpkin Carriage · Papercraft Edition',
     },
     blurb: {
-      yue: '喺仙女教母嘅魔法微光下，南瓜摺疊變成金光馬車，駛過月夜長橋前往皇宮舞會。即將推出！',
-      cmn: '在仙女教母的魔法微光下，南瓜折叠变成金光马车，驶过月夜长桥前往皇宫舞会。即将推出！',
-      en: 'Watch a paper pumpkin unfold into a shimmering carriage beneath a starlit castle sky. Coming soon!',
+      yue: '喺仙女教母嘅魔法微光下，南瓜摺疊變成金光馬車，駛過月夜長橋前往皇宮舞會，見證善良與水晶鞋嘅童話奇蹟。',
+      cmn: '在仙女教母的魔法微光下，南瓜折叠变成金光马车，驶过月夜长桥前往皇宫舞会，见证善良与水晶鞋的童话奇迹。',
+      en: 'Beneath the Fairy Godmother’s stardust, watch a paper pumpkin unfold into a golden carriage and glide across the moonlit bridge to the Royal Ball.',
     },
-    comingSoonNote: {
-      yue: '紙雕工坊正在手工裁切南瓜馬車與水晶鞋，敬請期待！',
-      cmn: '纸雕工坊正在手工裁切南瓜马车与水晶鞋，敬请期待！',
-      en: 'Our paper craft studio is hand-folding the pumpkin carriage and glass slipper. Stay tuned!',
-    },
+    loadStory: () => import('../../%E7%81%B0%E5%A7%91%E5%A8%98Cinderella/story.js?v=31').then((m) => m.cinderellaStory),
+    loadWorld: () => import('../../%E7%81%B0%E5%A7%91%E5%A8%98Cinderella/world.js?v=31').then((m) => m.CinderellaWorld),
+    loadCutscenes: () => import('../../%E7%81%B0%E5%A7%91%E5%A8%98Cinderella/cutscenes.js?v=31').then((m) => m.PUPPET_SCENES),
   },
   {
     id: 'rapunzel',
