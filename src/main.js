@@ -1,8 +1,8 @@
-import { BookshelfView } from './ui/bookshelf.js?v=35';
+import { BookshelfView } from './ui/bookshelf.js?v=37';
 import { ReaderHUD } from './ui/readerHUD.js?v=33';
 import { CinematicCutscene } from './ui/cinematicCutscene.js?v=22';
 import { getActiveSubtitleSegment } from './ui/subtitleSync.js?v=9';
-import { CozySoundscape } from './audio/soundscape.js?v=34';
+import { CozySoundscape } from './audio/soundscape.js?v=35';
 import { VoiceManager } from './audio/voiceManager.js?v=27';
 
 const state = {
@@ -52,7 +52,8 @@ function applyInteractionPriority(mode) {
     paused: 1.0,
     normal: 0.36,
     emotional: 0.14,
-    bedtime: 0.09,
+    focus: 0.10,
+    bedtime: 0.08,
     cutscene: 0.08,
   };
   if (typeof soundscape.setPropSfxVolume === 'function') {
@@ -64,6 +65,12 @@ const cutscenePlayer = new CinematicCutscene(cinemaEl, {
   onClose: () => {
     cutsceneDismissedForTurn = true;
     const sceneCfg = state.story && state.story.scenes[state.sceneIndex];
+    if (!postCutsceneSyncedForTurn && sceneCfg?.cutscene?.postCutscene3DCues && world) {
+      postCutsceneSyncedForTurn = true;
+      for (const postCue of sceneCfg.cutscene.postCutscene3DCues) {
+        world.executeCue(postCue);
+      }
+    }
     applyInteractionPriority(state.isPaused ? 'paused' : (sceneCfg?.interactionMode || 'normal'));
   },
   onReplay: () => {
@@ -235,7 +242,13 @@ function mountWorldForStory(storyId, WorldClass) {
             : activeSceneInteractionMode;
         soundscape.playPropSfx(id, sfxMode);
         readerHUD.update(state);
-        readerHUD.showReaction(id, state.lang, isNew);
+        // Avoid noisy reaction banner drowning out emotional/focus/bedtime moments
+        const suppressBanner =
+          sfxMode === 'bedtime' ||
+          (!state.isPaused && (activeSceneInteractionMode === 'emotional' || activeSceneInteractionMode === 'focus'));
+        if (!suppressBanner) {
+          readerHUD.showReaction(id, state.lang, isNew);
+        }
       },
     });
   } catch (webglErr) {
@@ -325,7 +338,28 @@ function playCueSfx(sfx) {
       soundscape.playSongbirdChirp();
       break;
     case 'soft_chime':
+    case 'chime':
+    case 'soft_wind':
+    case 'lullaby_chime':
+    case 'purr_chime':
       soundscape.playSoftGlowChime();
+      break;
+    case 'clock_tick':
+    case 'stomp':
+    case 'brush':
+      soundscape.playDoorKnock();
+      break;
+    case 'splash':
+      soundscape.playOceanWave();
+      break;
+    case 'bubble':
+    case 'grow':
+    case 'shrink':
+    case 'pop':
+      soundscape.playSparkle();
+      break;
+    case 'fanfare':
+      soundscape.playCastleBell();
       break;
     default:
       break;
@@ -446,6 +480,12 @@ function startCueSyncLoop() {
         if (clockVal >= endAt) {
           cutscenePlayer.close();
           cutsceneDismissedForTurn = true;
+          if (!postCutsceneSyncedForTurn && sceneCfg.cutscene.postCutscene3DCues && world) {
+            postCutsceneSyncedForTurn = true;
+            for (const postCue of sceneCfg.cutscene.postCutscene3DCues) {
+              world.executeCue(postCue);
+            }
+          }
           applyInteractionPriority(sceneCfg.interactionMode || 'normal');
         }
       }
@@ -687,7 +727,7 @@ function goToScene(index, { silentPageTurn = false, immediateCutscene = false } 
   const sceneCfg = state.story.scenes[clamped];
   world.applyScene(sceneCfg, clamped);
   applyInteractionPriority(sceneCfg.interactionMode || 'normal');
-  soundscape.setSceneMood(clamped);
+  soundscape.setSceneMood(sceneCfg.bgmMood || clamped);
 
   const win = getSceneCutsceneWindow(sceneCfg);
   const initProgress = immediateCutscene && sceneCfg.cutscene ? (sceneCfg.cutscene.triggerAt || 0) : 0;

@@ -102,10 +102,12 @@ export class CozySoundscape {
     this.sfxGain.connect(this.masterGain);
   }
 
-  setSceneMood(sceneIndex) {
-    if (sceneIndex <= 4) this.sceneMood = 'meadow';
-    else if (sceneIndex <= 7) this.sceneMood = 'suspense';
-    else if (sceneIndex === 8) this.sceneMood = 'fireplace';
+  setSceneMood(sceneIndexOrMood) {
+    if (typeof sceneIndexOrMood === 'string') {
+      this.sceneMood = sceneIndexOrMood;
+    } else if (sceneIndexOrMood <= 4) this.sceneMood = 'meadow';
+    else if (sceneIndexOrMood <= 7) this.sceneMood = 'suspense';
+    else if (sceneIndexOrMood === 8) this.sceneMood = 'fireplace';
     else this.sceneMood = 'lullaby';
 
     if (!this.ctx || !this.windFilter || !this.windGain) return;
@@ -713,8 +715,8 @@ export class CozySoundscape {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
 
-    // Bedtime calm mode: NEVER play bells, loud bird chirps, or sharp pops — only hushed warm glow chime!
-    if (mode === 'bedtime') {
+    // Bedtime & focus calm modes: NEVER play bells, loud bird chirps, or sharp pops — only hushed warm glow chime!
+    if (mode === 'bedtime' || mode === 'focus') {
       this.playSoftGlowChime();
       return;
     }

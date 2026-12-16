@@ -175,10 +175,15 @@ export class BasePapercraftWorld {
     }
   }
 
-  setCameraTarget(cam) {
+  setCameraTarget(cam, { instant = false } = {}) {
     if (!cam) return;
     this.camTargetPos.set(cam.x, cam.y, cam.z);
     this.camTargetLook.set(cam.lookX, cam.lookY, cam.lookZ);
+    if (instant) {
+      this.camera.position.copy(this.camTargetPos);
+      this.camCurrentLook.copy(this.camTargetLook);
+      this.camera.lookAt(this.camCurrentLook);
+    }
   }
 
   _applyResponsiveSceneCamera(sceneCfg) {
@@ -253,6 +258,9 @@ export class BasePapercraftWorld {
   // Subclass hooks
   _onApplyScene(/* sceneCfg, sceneIndex */) {}
   executeCue(/* cue */) {}
+  _isInteractableUnlocked(/* id */) {
+    return true;
+  }
   _isCustomInteractable(/* id */) {
     return false;
   }
@@ -360,6 +368,7 @@ export class BasePapercraftWorld {
 
   triggerPropInteraction(id) {
     if (this.interactionMode === 'cutscene') return;
+    if (!this._isInteractableUnlocked(id)) return;
     const entry = this.interactableObjects.get(id);
     if (!entry) return;
 
@@ -372,8 +381,9 @@ export class BasePapercraftWorld {
     const isNew = !this.discoveredIds.has(id);
     this.discoveredIds.add(id);
     const isBedtime = this.interactionMode === 'bedtime' || this.bedtimeCalmActive;
+    const isFocus = this.interactionMode === 'focus' && !this.paused;
     const isEmotional = this.interactionMode === 'emotional' && !this.paused;
-    entry.bounce = isBedtime ? 0.1 : isEmotional ? 0.32 : 1.0;
+    entry.bounce = isBedtime ? 0.08 : isFocus ? 0.14 : isEmotional ? 0.32 : 1.0;
     this._refreshBeacons();
 
     const pos = new THREE.Vector3();
@@ -381,6 +391,8 @@ export class BasePapercraftWorld {
     pos.y += 1.4;
     if (isBedtime) {
       this.spawnSparkleBurst(pos, 3);
+    } else if (isFocus) {
+      this.spawnSparkleBurst(pos, 4);
     } else {
       this.spawnSparkleBurst(pos, isEmotional ? 6 : 16);
     }
@@ -498,10 +510,23 @@ export class BasePapercraftWorld {
     this.raycaster.setFromCamera(this.pointerNDC, this.camera);
     const hits = this.raycaster.intersectObjects(this.scene.children, true);
     for (const hit of hits) {
+      // Skip completely invisible or locked subtrees so locked/hidden props never keep a hitbox
+      let visCheck = hit.object;
+      let isVisible = true;
+      while (visCheck) {
+        if (visCheck.visible === false || (visCheck.userData && visCheck.userData.interactLocked)) {
+          isVisible = false;
+          break;
+        }
+        visCheck = visCheck.parent;
+      }
+      if (!isVisible) continue;
+
       let cur = hit.object;
       while (cur) {
         if (cur.userData && cur.userData.interactId) {
           const id = cur.userData.interactId;
+          if (!this._isInteractableUnlocked(id)) break;
           if (this._isCustomInteractable(id)) return id;
           if (this.interactableObjects.has(id)) return id;
         }

@@ -168,6 +168,65 @@ export const STORY_REGISTRY = [
     loadWorld: () => import('../../%E9%95%B7%E9%AB%AE%E5%85%AC%E4%B8%BB/world.js?v=1').then((m) => m.RapunzelWorld),
     loadCutscenes: () => import('../../%E9%95%B7%E9%AB%AE%E5%85%AC%E4%B8%BB/cutscenes.js?v=1').then((m) => m.PUPPET_SCENES),
   },
+  {
+    id: 'alice-in-wonderland',
+    status: 'published',
+    available: true,
+    coverPalette: {
+      bg: '#3f6f9c',
+      accent: '#f5d68a',
+      ribbon: '#d45d63',
+      spine: '#2c4f73',
+    },
+    coverSvg: `
+      <svg viewBox="0 0 180 140" class="book-emblem" aria-hidden="true">
+        <defs>
+          <radialGradient id="aliceGlow" cx="50%" cy="40%" r="54%">
+            <stop offset="0%" stop-color="#fff5cc" stop-opacity="0.94"/>
+            <stop offset="100%" stop-color="#f5d68a" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <circle cx="90" cy="54" r="50" fill="url(#aliceGlow)"/>
+        <ellipse cx="76" cy="28" rx="7" ry="19" transform="rotate(-14 76 28)" fill="#fbf3df" stroke="#4a3122" stroke-width="2.2"/>
+        <ellipse cx="76" cy="29" rx="3.4" ry="12" transform="rotate(-14 76 29)" fill="#f3b6be"/>
+        <ellipse cx="104" cy="28" rx="7" ry="19" transform="rotate(14 104 28)" fill="#fbf3df" stroke="#4a3122" stroke-width="2.2"/>
+        <ellipse cx="104" cy="29" rx="3.4" ry="12" transform="rotate(14 104 29)" fill="#f3b6be"/>
+        <circle cx="90" cy="64" r="28" fill="#f5d68a" stroke="#4a3122" stroke-width="2.6"/>
+        <circle cx="90" cy="64" r="22" fill="#fbf4e2" stroke="#4a3122" stroke-width="1.8"/>
+        <line x1="90" y1="64" x2="90" y2="50" stroke="#4a3122" stroke-width="2.4" stroke-linecap="round"/>
+        <line x1="90" y1="64" x2="90" y2="79" stroke="#d45d63" stroke-width="2.4" stroke-linecap="round"/>
+        <circle cx="90" cy="64" r="3" fill="#4a3122"/>
+        <rect x="26" y="76" width="24" height="32" rx="4" transform="rotate(-16 38 92)" fill="#fbf4e2" stroke="#4a3122" stroke-width="2.2"/>
+        <path d="M38 86 C35 82 30 85 33 90 L38 96 L43 90 C46 85 41 82 38 86 Z" fill="#d45d63"/>
+        <rect x="130" y="76" width="24" height="32" rx="4" transform="rotate(16 142 92)" fill="#fbf4e2" stroke="#4a3122" stroke-width="2.2"/>
+        <path d="M142 86 C139 82 134 85 137 90 L142 96 L147 90 C150 85 145 82 142 86 Z" fill="#d45d63"/>
+        <path d="M12 114 Q52 96 90 108 T168 106 L168 132 L12 132 Z" fill="#7aa66c" stroke="#4a3122" stroke-width="2.4"/>
+        <circle cx="68" cy="116" r="6" fill="none" stroke="#f5d68a" stroke-width="3"/>
+        <line x1="74" y1="116" x2="112" y2="116" stroke="#f5d68a" stroke-width="3.2" stroke-linecap="round"/>
+        <line x1="102" y1="116" x2="102" y2="122" stroke="#f5d68a" stroke-width="2.6"/>
+        <line x1="109" y1="116" x2="109" y2="121" stroke="#f5d68a" stroke-width="2.6"/>
+        <circle cx="36" cy="40" r="2.8" fill="#fff5cc"/>
+        <circle cx="146" cy="38" r="3.2" fill="#fff5cc"/>
+      </svg>`,
+    title: {
+      yue: '愛麗絲夢遊仙境',
+      cmn: '爱丽丝梦游仙境',
+      en: 'Alice in Wonderland',
+    },
+    subtitle: {
+      yue: '奇幻紙雕十二章・經典完整版',
+      cmn: '奇幻纸雕十二章・经典完整版',
+      en: '12-Chapter Complete · Papercraft Edition',
+    },
+    blurb: {
+      yue: '追隨穿紅背心捧懷錶的白兔先生跳進奇境，展開十二章手繪立體紙雕冒險，遇見藍毛蟲、柴郡貓、瘋茶會與漫天紙牌，最後在柔藍星夜安心入夢。',
+      cmn: '追随穿红背心捧怀表的白兔先生跳进奇境，展开十二章手绘立体纸雕冒险，遇见蓝毛虫、柴郡猫、疯茶会与漫天纸牌，最后在柔蓝星夜安心入梦。',
+      en: 'Follow the White Rabbit down the rabbit-hole through twelve hand-painted 3D papercraft chapters of wonder, laughter, courage, and a gentle starry goodnight.',
+    },
+    loadStory: () => import('../../%E6%84%9B%E9%BA%97%E7%B5%B2%E5%A4%A2%E9%81%8A%E4%BB%99%E5%A2%83/story.js?v=2').then((m) => m.aliceStory),
+    loadWorld: () => import('../../%E6%84%9B%E9%BA%97%E7%B5%B2%E5%A4%A2%E9%81%8A%E4%BB%99%E5%A2%83/world.js?v=1').then((m) => m.AliceWorld),
+    loadCutscenes: () => import('../../%E6%84%9B%E9%BA%97%E7%B5%B2%E5%A4%A2%E9%81%8A%E4%BB%99%E5%A2%83/cutscenes.js?v=1').then((m) => m.PUPPET_SCENES),
+  },
 ];
 
 export function isStoryPlayable(entry) {

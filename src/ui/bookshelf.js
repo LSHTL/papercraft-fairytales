@@ -4,7 +4,7 @@ import {
   getVisibleStories,
   isPreviewMode,
   isStoryPlayable,
-} from '../stories/registry.js?v=35';
+} from '../stories/registry.js?v=37';
 
 function getCoverIllustrationSVG(story) {
   if (story.coverSvg) return story.coverSvg;
