@@ -3,7 +3,7 @@ import { ReaderHUD } from './ui/readerHUD.js?v=33';
 import { CinematicCutscene } from './ui/cinematicCutscene.js?v=22';
 import { getActiveSubtitleSegment } from './ui/subtitleSync.js?v=9';
 import { CozySoundscape } from './audio/soundscape.js?v=35';
-import { VoiceManager } from './audio/voiceManager.js?v=27';
+import { VoiceManager } from './audio/voiceManager.js?v=28';
 
 const state = {
   view: 'bookshelf', // 'bookshelf' | 'reader'

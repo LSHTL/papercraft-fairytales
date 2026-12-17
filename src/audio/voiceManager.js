@@ -124,8 +124,8 @@ export class VoiceManager {
     }
     const token = ++this.playToken;
     const ext = lang === 'yue' ? 'm4a' : 'mp3';
-    const url = encodeURI(`${audioBasePath}/${lang}/${sceneId}.${ext}?v=22`);
-    const fallbackMp3 = encodeURI(`${audioBasePath}/${lang}/${sceneId}.mp3?v=22`);
+    const url = encodeURI(`${audioBasePath}/${lang}/${sceneId}.${ext}?v=25`);
+    const fallbackMp3 = encodeURI(`${audioBasePath}/${lang}/${sceneId}.mp3?v=25`);
     let triedMp3Fallback = ext === 'mp3';
 
     this.usingAudioFile = true;
