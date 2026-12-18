@@ -4,36 +4,19 @@ import {
   getVisibleStories,
   isPreviewMode,
   isStoryPlayable,
-} from '../stories/registry.js?v=37';
+} from '../stories/registry.js?v=42';
+
+// O(1) Story lookup map (replaces linear STORY_REGISTRY.find on every click)
+const STORY_BY_ID = new Map(STORY_REGISTRY.map((s) => [s.id, s]));
 
 function getCoverIllustrationSVG(story) {
-  if (story.coverSvg) return story.coverSvg;
-
-  if (story.id === 'three-little-pigs') {
+  if (story.coverImg) {
     return `
-      <svg viewBox="0 0 180 140" class="book-emblem" aria-hidden="true">
-        <defs>
-          <radialGradient id="sunGlow" cx="50%" cy="35%" r="55%">
-            <stop offset="0%" stop-color="#fff4c4" stop-opacity="0.95"/>
-            <stop offset="100%" stop-color="#f4d38c" stop-opacity="0"/>
-          </radialGradient>
-        </defs>
-        <circle cx="90" cy="48" r="46" fill="url(#sunGlow)"/>
-        <path d="M10 118 Q55 86 95 104 T172 102 L172 132 L10 132 Z" fill="#8ea35a" stroke="#4a3122" stroke-width="2.5"/>
-        <rect x="64" y="64" width="52" height="42" rx="3" fill="#e5caa0" stroke="#4a3122" stroke-width="2.5"/>
-        <polygon points="56,66 90,36 124,66" fill="#d96741" stroke="#4a3122" stroke-width="2.5"/>
-        <rect x="102" y="40" width="10" height="18" fill="#b84b36" stroke="#4a3122" stroke-width="2"/>
-        <path d="M82 106 L82 86 A8 8 0 0 1 98 86 L98 106 Z" fill="#7d4f32" stroke="#4a3122" stroke-width="2"/>
-        <rect x="69" y="75" width="10" height="11" fill="#ffe188" stroke="#4a3122" stroke-width="1.8"/>
-        <rect x="101" y="75" width="10" height="11" fill="#ffe188" stroke="#4a3122" stroke-width="1.8"/>
-        <circle cx="42" cy="108" r="11" fill="#f9c2c4" stroke="#4a3122" stroke-width="2"/>
-        <circle cx="42" cy="110" r="4" fill="#f1959b"/>
-        <circle cx="90" cy="114" r="12" fill="#f9c2c4" stroke="#4a3122" stroke-width="2"/>
-        <circle cx="90" cy="116" r="4.2" fill="#f1959b"/>
-        <circle cx="138" cy="108" r="11" fill="#f9c2c4" stroke="#4a3122" stroke-width="2"/>
-        <circle cx="138" cy="110" r="4" fill="#f1959b"/>
-      </svg>`;
+      <div class="book-cover-art">
+        <img src="${story.coverImg}" alt="" loading="eager" decoding="async" />
+      </div>`;
   }
+  if (story.coverSvg) return story.coverSvg;
 
   if (story.id === 'cinderella') {
     return `
@@ -48,19 +31,6 @@ function getCoverIllustrationSVG(story) {
         <circle cx="64" cy="114" r="13" fill="none" stroke="#f3d88e" stroke-width="3"/>
         <circle cx="116" cy="114" r="13" fill="none" stroke="#f3d88e" stroke-width="3"/>
         <path d="M84 60 Q90 46 98 54" fill="none" stroke="#789c62" stroke-width="3.5" stroke-linecap="round"/>
-      </svg>`;
-  }
-
-  if (story.id === 'rapunzel') {
-    return `
-      <svg viewBox="0 0 180 140" class="book-emblem" aria-hidden="true">
-        <rect x="34" y="28" width="12" height="16" rx="4" fill="#ffe292" stroke="#4a3044" stroke-width="1.8"/>
-        <rect x="134" y="22" width="13" height="17" rx="4" fill="#ffe292" stroke="#4a3044" stroke-width="1.8"/>
-        <rect x="118" y="54" width="10" height="13" rx="3" fill="#ffd478" stroke="#4a3044" stroke-width="1.6"/>
-        <rect x="76" y="54" width="28" height="72" fill="#ebd6b5" stroke="#4a3044" stroke-width="2.5"/>
-        <polygon points="68,56 90,22 112,56" fill="#b9647a" stroke="#4a3044" stroke-width="2.5"/>
-        <path d="M84 74 A6 6 0 0 1 96 74 L96 86 L84 86 Z" fill="#ffe48f" stroke="#4a3044" stroke-width="2"/>
-        <path d="M90 84 Q102 100 92 114 Q84 124 94 132" fill="none" stroke="#f6cb5a" stroke-width="6" stroke-linecap="round"/>
       </svg>`;
   }
 
@@ -210,7 +180,7 @@ export class BookshelfView {
 
     this.container.querySelectorAll('.book-card').forEach((card) => {
       card.addEventListener('click', () => {
-        const story = STORY_REGISTRY.find((s) => s.id === card.dataset.storyId);
+        const story = STORY_BY_ID.get(card.dataset.storyId);
         if (!story) return;
         if (isStoryPlayable(story)) {
           card.classList.add('opening');

@@ -378,6 +378,26 @@ button {
   filter: drop-shadow(0 5px 10px rgba(0, 0, 0, 0.25));
 }
 
+.book-cover-art {
+  width: 92%;
+  aspect-ratio: 4 / 3;
+  max-height: 146px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 2px solid rgba(252, 232, 184, 0.78);
+  box-shadow:
+    0 8px 18px rgba(0, 0, 0, 0.34),
+    inset 0 0 0 1px rgba(74, 49, 34, 0.28);
+  background: #f6ead2;
+}
+
+.book-cover-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
 .book-title {
   font-family: var(--font-serif);
   font-size: 24px;
@@ -1559,4 +1579,166 @@ button {
   .nav-btn:active:not(:disabled) {
     transform: scale(0.95);
   }
+}
+
+
+/* ==================== P0/P1 UPGRADES: KID LOCK, HELPER PROMPT, EXPLORER BADGE & 2D FALLBACK TIP ==================== */
+.kid-lock-chip {
+  position: relative;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.kid-lock-chip.is-locked {
+  background: rgba(90, 61, 43, 0.88);
+  color: #fff6e0;
+  border-color: rgba(244, 211, 140, 0.65);
+}
+
+.kid-lock-fill {
+  position: absolute;
+  inset: 0;
+  width: 0%;
+  background: linear-gradient(90deg, rgba(244, 211, 140, 0.48), rgba(232, 169, 72, 0.72));
+  transition: width 0.12s linear;
+  pointer-events: none;
+}
+
+.kid-lock-chip.holding .kid-lock-fill {
+  width: 100%;
+  transition: width 1.5s linear;
+}
+
+.kid-lock-label {
+  position: relative;
+  z-index: 1;
+}
+
+.reader-hud.kid-locked .adult-control {
+  display: none !important;
+}
+
+/* Optional Zero-Interruption Child Helper Prompt Pill */
+.helper-prompt-wrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 8px;
+  opacity: 0;
+  transform: translateY(10px) scale(0.95);
+  pointer-events: none;
+  transition: opacity 0.28s ease, transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.helper-prompt-wrap.visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.helper-prompt-btn {
+  border: 2px solid rgba(255, 240, 195, 0.92);
+  background: linear-gradient(180deg, #f6c453 0%, #dc8a38 100%);
+  color: #3d2110;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  padding: 9px 20px;
+  border-radius: 999px;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(90, 48, 18, 0.32), 0 0 0 4px rgba(255, 228, 152, 0.34);
+  animation: helperPulse 1.8s ease-in-out infinite;
+  transition: transform 0.15s ease, background 0.25s ease;
+}
+
+.helper-prompt-btn:hover {
+  transform: translateY(-2px) scale(1.03);
+}
+
+.helper-prompt-btn:active {
+  transform: scale(0.95);
+}
+
+.helper-prompt-btn.is-done {
+  background: linear-gradient(180deg, #9fc278 0%, #6d9249 100%);
+  color: #fffaf0;
+  animation: none;
+  box-shadow: 0 6px 16px rgba(56, 78, 34, 0.28);
+}
+
+@keyframes helperPulse {
+  0%, 100% {
+    box-shadow: 0 8px 22px rgba(90, 48, 18, 0.32), 0 0 0 3px rgba(255, 228, 152, 0.32);
+  }
+  50% {
+    box-shadow: 0 10px 26px rgba(90, 48, 18, 0.38), 0 0 0 8px rgba(255, 228, 152, 0.16);
+  }
+}
+
+/* All-Discoveries Explorer Badge Toast */
+.discovery-toast.explorer-badge {
+  background: linear-gradient(135deg, #fff5cf 0%, #f7d67a 100%);
+  color: #4a2a10;
+  border: 2px solid #c9862c;
+  font-weight: 800;
+  box-shadow: 0 12px 30px rgba(108, 62, 16, 0.35);
+}
+
+/* Friendly Collapsible 2D Watercolor Fallback Guide Chip */
+.webgl-tip-wrap {
+  position: absolute;
+  right: max(14px, env(safe-area-inset-right));
+  top: max(62px, calc(env(safe-area-inset-top) + 52px));
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.webgl-tip-chip {
+  border: 1.5px solid rgba(90, 61, 43, 0.28);
+  background: rgba(255, 249, 235, 0.92);
+  color: #5a3821;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(54, 34, 18, 0.16);
+}
+
+.webgl-tip-popover {
+  display: none;
+  max-width: min(86vw, 340px);
+  background: rgba(255, 250, 238, 0.97);
+  color: #4a3122;
+  border: 1.5px solid #d4a75a;
+  border-radius: 14px;
+  padding: 12px 14px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  box-shadow: 0 12px 28px rgba(54, 34, 18, 0.22);
+}
+
+.webgl-tip-popover.open {
+  display: block;
+}
+
+.webgl-tip-title {
+  font-weight: 800;
+  color: #9e4328;
+  margin-bottom: 4px;
+}
+
+.webgl-tip-steps {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #f6ead2;
+  font-size: 12px;
 }

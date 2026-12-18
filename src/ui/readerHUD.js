@@ -1,4 +1,4 @@
-import { UI_STRINGS } from '../stories/registry.js?v=33';
+import { UI_STRINGS } from '../stories/registry.js?v=40';
 
 const DEFAULT_PROP_REACTIONS = {
   _default: {
@@ -14,6 +14,15 @@ export class ReaderHUD {
     this.cb = callbacks;
     this.toastTimer = null;
     this.propReactions = DEFAULT_PROP_REACTIONS;
+    this.kidLocked = false;
+    this.unlockHoldTimer = null;
+    this.lockDownWasLocked = false;
+    this.justUnlockedByHold = false;
+    this.activeHelperPrompt = null;
+    this.helperDoneForTurn = false;
+    this.renderedDotsKey = '';
+    this.i18nEls = [];
+    this.langPillEls = [];
     this._mount();
   }
 
@@ -38,20 +47,27 @@ export class ReaderHUD {
         </div>
 
         <div class="hud-right">
-          <div class="lang-switcher compact" role="group" aria-label="Language">
+          <div class="lang-switcher compact adult-control" role="group" aria-label="Language">
             <button type="button" class="lang-pill" data-lang="yue">粵</button>
             <button type="button" class="lang-pill" data-lang="cmn">普</button>
             <button type="button" class="lang-pill" data-lang="en">EN</button>
           </div>
-          <button type="button" class="hud-chip" id="btnAutoPlay">▶ <span id="lblAutoPlay"></span></button>
-          <button type="button" class="hud-chip icon-chip" id="btnBgm" title="Music">🎵</button>
-          <button type="button" class="hud-chip icon-chip" id="btnVoice" title="Voice">🎙️</button>
+          <button type="button" class="hud-chip adult-control" id="btnAutoPlay">▶ <span id="lblAutoPlay"></span></button>
+          <button type="button" class="hud-chip icon-chip adult-control" id="btnBgm" title="Music">🎵</button>
+          <button type="button" class="hud-chip icon-chip adult-control" id="btnVoice" title="Voice">🎙️</button>
+          <button type="button" class="hud-chip kid-lock-chip" id="btnKidLock" title="Kid Lock">
+            <span class="kid-lock-fill" id="kidLockFill"></span>
+            <span class="kid-lock-label" id="lblKidLock">🔓</span>
+          </button>
         </div>
       </div>
 
       <div class="discovery-toast" id="discoveryToast" aria-live="polite"></div>
 
       <div class="hud-bottom">
+        <div class="helper-prompt-wrap" id="helperPromptWrap">
+          <button type="button" class="helper-prompt-btn" id="btnHelperPrompt"></button>
+        </div>
         <div class="hud-micro-hint" id="hudDragHint"></div>
 
         <div class="subtitle-folio" id="subtitleFolio">
@@ -61,7 +77,7 @@ export class ReaderHUD {
               <span class="wave-bar"></span>
               <span class="wave-bar"></span>
             </div>
-            <div class="folio-toggles">
+            <div class="folio-toggles adult-control">
               <button type="button" class="mini-pill" id="btnBilingual"></button>
               <button type="button" class="mini-pill" id="btnToggleCaptions"></button>
             </div>
@@ -112,10 +128,17 @@ export class ReaderHUD {
       btnPause: this.container.querySelector('#btnPause'),
       iconPause: this.container.querySelector('#iconPause'),
       lblPause: this.container.querySelector('#lblPause'),
+      btnBackShelfWrap: this.container.querySelector('#btnBackShelf'),
+      btnKidLock: this.container.querySelector('#btnKidLock'),
+      kidLockFill: this.container.querySelector('#kidLockFill'),
+      lblKidLock: this.container.querySelector('#lblKidLock'),
+      helperPromptWrap: this.container.querySelector('#helperPromptWrap'),
+      btnHelperPrompt: this.container.querySelector('#btnHelperPrompt'),
       btnReplay: this.container.querySelector('#btnReplay'),
       dots: this.container.querySelector('#chapterDots'),
     };
 
+    this.els.backShelf.classList.add('adult-control');
     this.els.backShelf.addEventListener('click', () => this.cb.onBackToShelf());
     this.els.autoPlay.addEventListener('click', () => this.cb.onToggleAutoPlay());
     this.els.bgm.addEventListener('click', () => this.cb.onToggleBgm());
@@ -127,8 +150,65 @@ export class ReaderHUD {
     this.els.btnPause.addEventListener('click', () => this.cb.onTogglePause && this.cb.onTogglePause());
     this.els.btnReplay.addEventListener('click', () => this.cb.onReplay());
 
-    this.container.querySelectorAll('.lang-pill').forEach((btn) => {
+    this.els.btnHelperPrompt.addEventListener('click', () => {
+      if (!this.activeHelperPrompt) return;
+      this.helperDoneForTurn = true;
+      this.els.btnHelperPrompt.classList.add('is-done');
+      if (this.cb.onHelperAction) {
+        this.cb.onHelperAction(this.activeHelperPrompt);
+      }
+    });
+
+    // Kid Focus Lock: 1-tap to lock adult buttons; hold 1.5s to unlock (releasing after unlock never re-locks!)
+    const cancelHold = () => {
+      if (this.unlockHoldTimer) {
+        clearTimeout(this.unlockHoldTimer);
+        this.unlockHoldTimer = null;
+      }
+      this.els.btnKidLock.classList.remove('holding');
+    };
+    this.els.btnKidLock.addEventListener('pointerdown', (e) => {
+      this.lockDownWasLocked = this.kidLocked;
+      this.justUnlockedByHold = false;
+      if (!this.kidLocked) return;
+      e.preventDefault();
+      this.els.btnKidLock.classList.add('holding');
+      this.unlockHoldTimer = setTimeout(() => {
+        this.unlockHoldTimer = null;
+        this.justUnlockedByHold = true;
+        this.els.btnKidLock.classList.remove('holding');
+        this.setKidLocked(false);
+      }, 1500);
+    });
+    this.els.btnKidLock.addEventListener('pointerup', () => {
+      cancelHold();
+      if (this.justUnlockedByHold || this.lockDownWasLocked) {
+        this.justUnlockedByHold = false;
+        this.lockDownWasLocked = false;
+        return;
+      }
+      if (!this.kidLocked) {
+        this.setKidLocked(true);
+      }
+    });
+    this.els.btnKidLock.addEventListener('pointerleave', cancelHold);
+    this.els.btnKidLock.addEventListener('pointercancel', () => {
+      cancelHold();
+      this.justUnlockedByHold = false;
+      this.lockDownWasLocked = false;
+    });
+
+    this.i18nEls = Array.from(this.container.querySelectorAll('[data-i18n]'));
+    this.langPillEls = Array.from(this.container.querySelectorAll('.lang-pill'));
+    this.langPillEls.forEach((btn) => {
       btn.addEventListener('click', () => this.cb.onSelectLang(btn.dataset.lang));
+    });
+    // Single event-delegated click handler for chapter dots (eliminates per-update DOM teardown!)
+    this.els.dots.addEventListener('click', (e) => {
+      const dot = e.target.closest('.chapter-dot');
+      if (!dot) return;
+      const idx = parseInt(dot.dataset.idx, 10);
+      if (Number.isFinite(idx)) this.cb.onJumpScene(idx);
     });
   }
 
@@ -146,27 +226,35 @@ export class ReaderHUD {
       isPaused,
       discoveredCount,
       totalCount,
+      chapterDiscovered = 0,
+      chapterTotal = 0,
     } = state;
 
-    const t = UI_STRINGS[lang];
-    const scene = story.scenes[sceneIndex];
+    const t = UI_STRINGS[lang] || UI_STRINGS.yue;
+    const scene = story?.scenes?.[sceneIndex];
+    if (!scene) return;
+    this.lastLang = lang;
 
-    // Static i18n labels
-    this.container.querySelectorAll('[data-i18n]').forEach((el) => {
-      const key = el.dataset.i18n;
-      if (t[key]) el.textContent = t[key];
-    });
+    // Static i18n labels (cached DOM refs — zero querySelectorAll per update!)
+    for (const el of this.i18nEls) {
+      const val = t[el.dataset.i18n];
+      if (val && el.textContent !== val) el.textContent = val;
+    }
 
     this.els.storyTitle.textContent = story.title[lang];
-    const stagePrefix = scene.stage && scene.stage[lang] ? `${scene.stage[lang]} ｜ ` : '';
+    const stagePrefix = scene.stage?.[lang] ? `${scene.stage[lang]} ｜ ` : '';
     this.els.chapterLabel.textContent = `${stagePrefix}${scene.chapterLabel[lang]}`;
-    this.els.discoveryCount.textContent = `${discoveredCount}/${totalCount}`;
-    this.els.dragHint.textContent = t.dragHint;
+    this.els.discoveryCount.textContent =
+      chapterTotal > 0
+        ? `${t.chapterSurprises} ${chapterDiscovered}/${chapterTotal} · ${t.totalSurprises} ${discoveredCount}/${totalCount}`
+        : `${discoveredCount}/${totalCount}`;
+    this.els.dragHint.textContent = this.kidLocked ? t.kidLockActiveHint : t.dragHint;
+    this._syncKidLockLabel(lang);
 
     // Active lang pills
-    this.container.querySelectorAll('.lang-pill').forEach((btn) => {
+    for (const btn of this.langPillEls) {
       btn.classList.toggle('active', btn.dataset.lang === lang);
-    });
+    }
 
     // Auto-play pill
     this.els.autoPlay.classList.toggle('is-active', autoPlay);
@@ -211,22 +299,28 @@ export class ReaderHUD {
     const isLast = sceneIndex === story.scenes.length - 1;
     this.els.lblNext.textContent = isLast ? t.storyFinished : t.nextPage;
 
-    // Chapter dots
-    this.els.dots.innerHTML = story.scenes
-      .map(
-        (sc, idx) => `
-        <button
-          type="button"
-          class="chapter-dot ${idx === sceneIndex ? 'active' : idx < sceneIndex ? 'visited' : ''}"
-          data-idx="${idx}"
-          title="${sc.chapterLabel[lang]}"
-          aria-label="${sc.chapterLabel[lang]}"
-        ></button>`
-      )
-      .join('');
-    this.els.dots.querySelectorAll('.chapter-dot').forEach((dot) => {
-      dot.addEventListener('click', () => this.cb.onJumpScene(parseInt(dot.dataset.idx, 10)));
-    });
+    // Chapter dots: build once per story+lang, then only toggle classes (zero DOM churn!)
+    const dotsKey = `${story.id}:${story.scenes.length}:${lang}`;
+    if (this.renderedDotsKey !== dotsKey) {
+      this.renderedDotsKey = dotsKey;
+      this.els.dots.innerHTML = story.scenes
+        .map(
+          (sc, idx) => `
+          <button
+            type="button"
+            class="chapter-dot"
+            data-idx="${idx}"
+            title="${sc.chapterLabel[lang]}"
+            aria-label="${sc.chapterLabel[lang]}"
+          ></button>`
+        )
+        .join('');
+    }
+    const dotNodes = this.els.dots.children;
+    for (let idx = 0; idx < dotNodes.length; idx++) {
+      dotNodes[idx].classList.toggle('active', idx === sceneIndex);
+      dotNodes[idx].classList.toggle('visited', idx < sceneIndex);
+    }
   }
 
   setLiveSubtitle(primaryText, secondaryText = '') {
@@ -243,6 +337,56 @@ export class ReaderHUD {
     }
   }
 
+  setKidLocked(locked) {
+    this.kidLocked = Boolean(locked);
+    this.container.classList.toggle('kid-locked', this.kidLocked);
+    this.els.btnKidLock.classList.toggle('is-locked', this.kidLocked);
+    this._syncKidLockLabel(this.lastLang || 'yue');
+    if (this.els.dragHint) {
+      const t = UI_STRINGS[this.lastLang || 'yue'] || UI_STRINGS.yue;
+      this.els.dragHint.textContent = this.kidLocked ? t.kidLockActiveHint : t.dragHint;
+    }
+  }
+
+  _syncKidLockLabel(lang) {
+    const t = UI_STRINGS[lang] || UI_STRINGS.yue;
+    if (this.kidLocked) {
+      this.els.lblKidLock.textContent = `🔒 ${t.kidLockHold}`;
+    } else {
+      this.els.lblKidLock.textContent = `🔓 ${t.kidLock}`;
+    }
+  }
+
+  setHelperPrompt(promptCfg, lang, { resetDone = false } = {}) {
+    if (resetDone) this.helperDoneForTurn = false;
+    this.activeHelperPrompt = promptCfg || null;
+    if (!promptCfg) {
+      this.els.helperPromptWrap.classList.remove('visible');
+      this.els.btnHelperPrompt.classList.remove('is-done');
+      return;
+    }
+    const text = this.helperDoneForTurn
+      ? (promptCfg.doneLabel && promptCfg.doneLabel[lang]) || promptCfg.label[lang]
+      : promptCfg.label[lang];
+    if (this.els.btnHelperPrompt.textContent !== text) {
+      this.els.btnHelperPrompt.textContent = text;
+    }
+    this.els.helperPromptWrap.classList.add('visible');
+  }
+
+  showExplorerBadge(lang) {
+    const t = UI_STRINGS[lang] || UI_STRINGS.yue;
+    this.els.toast.textContent = t.allSurprisesBadge;
+    this.els.toast.classList.add('visible', 'explorer-badge');
+    this.els.discoveryPill.classList.remove('pop');
+    void this.els.discoveryPill.offsetWidth;
+    this.els.discoveryPill.classList.add('pop');
+    clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => {
+      this.els.toast.classList.remove('visible', 'explorer-badge');
+    }, 4500);
+  }
+
   showReaction(id, lang, isNew) {
     const key = id.startsWith('pig_') ? 'pig' : id;
     const msg =
@@ -251,6 +395,7 @@ export class ReaderHUD {
       '';
     if (!msg) return;
 
+    this.els.toast.classList.remove('explorer-badge');
     this.els.toast.textContent = `${isNew ? '✨ ' : '🌟 '}${msg}`;
     this.els.toast.classList.add('visible');
     if (isNew) {

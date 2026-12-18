@@ -1,9 +1,10 @@
 // 實時逐句字幕同步工具：將每章書面語旁白切分為自然短句，隨配音進度只顯示正在朗讀的 1～2 行字幕，不遮擋畫面
 
+const MAX_CACHE_SIZE = 120;
 const cache = new Map();
 
 function splitIntoReadableSegments(text) {
-  if (!text) return [''];
+  if (!text) return [{ text: '', from: 0, to: 1 }];
   if (cache.has(text)) return cache.get(text);
 
   // 1. Split on sentence-ending punctuation while keeping closing quotes attached
@@ -53,17 +54,30 @@ function splitIntoReadableSegments(text) {
     return { text: seg, from, to };
   });
 
+  if (cache.size >= MAX_CACHE_SIZE) {
+    cache.delete(cache.keys().next().value);
+  }
   cache.set(text, timeline);
   return timeline;
 }
 
+// O(log n) binary search over sorted subtitle intervals
 export function getActiveSubtitleSegment(fullText, progress = 0) {
   if (!fullText) return '';
   const timeline = splitIntoReadableSegments(fullText);
-  const p = Math.max(0, Math.min(0.9999, progress));
-  for (let i = 0; i < timeline.length; i++) {
-    if (p >= timeline[i].from && p < timeline[i].to) {
-      return timeline[i].text;
+  if (!timeline.length) return '';
+  const p = Math.max(0, Math.min(0.9999, Number.isFinite(progress) ? progress : 0));
+  let lo = 0;
+  let hi = timeline.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const seg = timeline[mid];
+    if (p < seg.from) {
+      hi = mid - 1;
+    } else if (p >= seg.to) {
+      lo = mid + 1;
+    } else {
+      return seg.text;
     }
   }
   return timeline[timeline.length - 1].text;

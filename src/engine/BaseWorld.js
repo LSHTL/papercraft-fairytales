@@ -2,6 +2,16 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import { createSparkleBeacon } from './papercraft.js?v=22';
 
+// Shared immutable particle geometries (prevents per-burst GPU allocations & premature disposal!)
+const SHARED_PARTICLE_GEOS = {
+  smoke: Object.assign(new THREE.SphereGeometry(0.24, 8, 8), { userData: { shared: true } }),
+  wind: Object.assign(new THREE.PlaneGeometry(0.28, 0.14), { userData: { shared: true } }),
+  sparkle: Object.assign(new THREE.OctahedronGeometry(0.11, 0), { userData: { shared: true } }),
+};
+
+const SPARKLE_COLORS = ['#ffe57f', '#fff6cc', '#ffab85', '#ffd06b'];
+const WIND_COLORS = ['#f2d16b', '#e2b14c', '#b47f4f', '#f7eed4'];
+
 export function easeOutBack(t) {
   const c1 = 1.70158;
   const c3 = c1 + 1;
@@ -112,13 +122,19 @@ export class BasePapercraftWorld {
     this.interactionMode = 'normal'; // 'normal' | 'emotional' | 'bedtime' | 'cutscene' | 'paused'
     this.propCooldownMs = 1500;
     this.propLastClick = new Map();
+    this.propClickCounts = new Map();
+    this.allDiscoveriesCelebrated = false;
     this.maxParticles = 180;
     this.bedtimeCalmActive = false;
 
     this.raycaster = new THREE.Raycaster();
     this.pointerNDC = new THREE.Vector2(-99, -99);
     this._upVec = new THREE.Vector3(0, 1, 0);
+    this._unitScale = new THREE.Vector3(1, 1, 1);
     this._tmpNormal = new THREE.Vector3();
+    this._tmpOffset = new THREE.Vector3();
+    this._tmpDesiredCam = new THREE.Vector3();
+    this._tmpWorldPos = new THREE.Vector3();
     this.hoveredId = null;
 
     this.clock = new THREE.Clock();
@@ -283,86 +299,87 @@ export class BasePapercraftWorld {
     }
   }
 
+  // Unified particle spawner enforcing maxParticles budget & reusing shared GPU geometries
+  _pushParticle(geo, mat, pos, vel, { maxLife, grow, spin }) {
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.copy(pos);
+    this.scene.add(mesh);
+    this.particles.push({ mesh, vel, life: 0, maxLife, grow, spin });
+  }
+
+  _availableParticleSlots(requested) {
+    return Math.min(Math.max(0, requested | 0), Math.max(0, this.maxParticles - this.particles.length));
+  }
+
   // Spawn cozy smoke or warm soup steam puffs
   spawnSmokeBurst(origin, count = 5, colorfulSteam = false) {
-    const geo = new THREE.SphereGeometry(0.24, 8, 8);
-    for (let i = 0; i < count; i++) {
+    if (!origin) return;
+    const actualCount = this._availableParticleSlots(count);
+    for (let i = 0; i < actualCount; i++) {
       const mat = new THREE.MeshBasicMaterial({
         color: colorfulSteam ? (i % 2 === 0 ? '#ffe5b4' : '#ffb8a8') : '#f6efe2',
         transparent: true,
         opacity: 0.72,
       });
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.copy(origin).add(
-        new THREE.Vector3((Math.random() - 0.5) * 0.45, Math.random() * 0.3, (Math.random() - 0.5) * 0.45)
+      this._tmpWorldPos.set(
+        origin.x + (Math.random() - 0.5) * 0.45,
+        origin.y + Math.random() * 0.3,
+        origin.z + (Math.random() - 0.5) * 0.45
       );
-      this.scene.add(mesh);
-      this.particles.push({
-        mesh,
-        vel: new THREE.Vector3((Math.random() - 0.5) * 0.45, 1.0 + Math.random() * 0.9, (Math.random() - 0.5) * 0.35),
-        life: 0,
-        maxLife: 1.8 + Math.random() * 1.1,
-        grow: 1.6,
-        spin: 0.5,
-      });
+      this._pushParticle(
+        SHARED_PARTICLE_GEOS.smoke,
+        mat,
+        this._tmpWorldPos,
+        new THREE.Vector3((Math.random() - 0.5) * 0.45, 1.0 + Math.random() * 0.9, (Math.random() - 0.5) * 0.35),
+        { maxLife: 1.8 + Math.random() * 1.1, grow: 1.6, spin: 0.5 }
+      );
     }
   }
 
   // Spawn swirling paper straw/leaf wind particles
   spawnWindBurst(origin, dir, count = 18) {
-    const geo = new THREE.PlaneGeometry(0.28, 0.14);
-    const colors = ['#f2d16b', '#e2b14c', '#b47f4f', '#f7eed4'];
-    for (let i = 0; i < count; i++) {
+    if (!origin || !dir) return;
+    const actualCount = this._availableParticleSlots(count);
+    for (let i = 0; i < actualCount; i++) {
       const mat = new THREE.MeshBasicMaterial({
-        color: colors[i % colors.length],
+        color: WIND_COLORS[i % WIND_COLORS.length],
         side: THREE.DoubleSide,
         transparent: true,
         opacity: 0.92,
       });
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.copy(origin);
-      this.scene.add(mesh);
-      this.particles.push({
-        mesh,
-        vel: new THREE.Vector3(
+      this._pushParticle(
+        SHARED_PARTICLE_GEOS.wind,
+        mat,
+        origin,
+        new THREE.Vector3(
           dir.x * (0.6 + Math.random() * 0.7) + (Math.random() - 0.5) * 2.0,
           0.9 + Math.random() * 2.1,
           dir.z * (0.6 + Math.random() * 0.7) + (Math.random() - 0.5) * 1.8
         ),
-        life: 0,
-        maxLife: 1.2 + Math.random() * 0.9,
-        grow: 0.3,
-        spin: 7.5,
-      });
+        { maxLife: 1.2 + Math.random() * 0.9, grow: 0.3, spin: 7.5 }
+      );
     }
   }
 
   // Golden sparkle burst when reader taps an interactive prop!
   spawnSparkleBurst(origin, count = 14) {
-    const budget = Math.max(0, this.maxParticles - this.particles.length);
-    const actualCount = Math.min(count, budget);
-    if (actualCount <= 0) return;
-    const geo = new THREE.OctahedronGeometry(0.11, 0);
-    const colors = ['#ffe57f', '#fff6cc', '#ffab85', '#ffd06b'];
+    if (!origin) return;
+    const actualCount = this._availableParticleSlots(count);
     for (let i = 0; i < actualCount; i++) {
       const mat = new THREE.MeshBasicMaterial({
-        color: colors[i % colors.length],
+        color: SPARKLE_COLORS[i % SPARKLE_COLORS.length],
         transparent: true,
         opacity: 0.95,
       });
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.copy(origin);
-      this.scene.add(mesh);
-      const a = (i / actualCount) * Math.PI * 2;
+      const a = (i / Math.max(1, actualCount)) * Math.PI * 2;
       const spd = 1.4 + Math.random() * 1.6;
-      this.particles.push({
-        mesh,
-        vel: new THREE.Vector3(Math.cos(a) * spd, 1.6 + Math.random() * 1.6, Math.sin(a) * spd),
-        life: 0,
-        maxLife: 0.9 + Math.random() * 0.45,
-        grow: -0.6,
-        spin: 6.0,
-      });
+      this._pushParticle(
+        SHARED_PARTICLE_GEOS.sparkle,
+        mat,
+        origin,
+        new THREE.Vector3(Math.cos(a) * spd, 1.6 + Math.random() * 1.6, Math.sin(a) * spd),
+        { maxLife: 0.9 + Math.random() * 0.45, grow: -0.6, spin: 6.0 }
+      );
     }
   }
 
@@ -380,10 +397,15 @@ export class BasePapercraftWorld {
 
     const isNew = !this.discoveredIds.has(id);
     this.discoveredIds.add(id);
+    const clickCount = (this.propClickCounts.get(id) || 0) + 1;
+    this.propClickCounts.set(id, clickCount);
+    const variant = (clickCount - 1) % 2;
+
     const isBedtime = this.interactionMode === 'bedtime' || this.bedtimeCalmActive;
     const isFocus = this.interactionMode === 'focus' && !this.paused;
     const isEmotional = this.interactionMode === 'emotional' && !this.paused;
     entry.bounce = isBedtime ? 0.08 : isFocus ? 0.14 : isEmotional ? 0.32 : 1.0;
+    entry.bounceVariant = variant;
     this._refreshBeacons();
 
     const pos = new THREE.Vector3();
@@ -396,18 +418,52 @@ export class BasePapercraftWorld {
     } else {
       this.spawnSparkleBurst(pos, isEmotional ? 6 : 16);
     }
-    this._onPropEffect(id, pos);
+    this._onPropEffect(id, pos, variant);
+
+    const totalCount = this.getTotalDiscoverables();
+    const discoveredCount = this.discoveredIds.size;
+    const justCompletedAll = totalCount > 0 && discoveredCount >= totalCount && !this.allDiscoveriesCelebrated;
+    if (justCompletedAll) {
+      this.allDiscoveriesCelebrated = true;
+      if (!isBedtime) {
+        this.triggerDiscoveryCelebration();
+      }
+    }
+    const chStats = this.getChapterDiscoveryStats();
 
     this.onInteract({
       id,
       isNew,
-      discoveredCount: this.discoveredIds.size,
-      totalCount: this.getTotalDiscoverables(),
+      variant,
+      discoveredCount,
+      totalCount,
+      chapterDiscovered: chStats.discovered,
+      chapterTotal: chStats.total,
+      justCompletedAll,
     });
   }
 
   getTotalDiscoverables() {
     return this.interactableObjects.size;
+  }
+
+  getChapterDiscoveryStats() {
+    const ids = Array.from(this.activeSceneInteractables).filter((id) => this.interactableObjects.has(id));
+    let discovered = 0;
+    for (const id of ids) {
+      if (this.discoveredIds.has(id)) discovered++;
+    }
+    return { discovered, total: ids.length };
+  }
+
+  triggerDiscoveryCelebration() {
+    const center = this.camTargetLook.clone();
+    for (let i = 0; i < 4; i++) {
+      this.spawnSparkleBurst(
+        new THREE.Vector3(center.x - 3.6 + i * 2.4, 4.2 + (i % 2) * 1.1, center.z + (i % 2 ? 0.8 : -0.8)),
+        14
+      );
+    }
   }
 
   _addListener(target, event, handler, options) {
@@ -621,7 +677,7 @@ export class BasePapercraftWorld {
     this._boundListeners = [];
 
     this.scene.traverse((obj) => {
-      if (obj.geometry && typeof obj.geometry.dispose === 'function') {
+      if (obj.geometry && !obj.geometry.userData?.shared && typeof obj.geometry.dispose === 'function') {
         obj.geometry.dispose();
       }
       if (obj.material) {
@@ -636,7 +692,7 @@ export class BasePapercraftWorld {
     this.particles = [];
     this.popUps = [];
     this.interactableObjects.clear();
-    this.renderer.dispose();
+    this.renderer?.dispose();
   }
 
   _updateParticles(dt) {
@@ -645,8 +701,10 @@ export class BasePapercraftWorld {
       p.life += dt;
       if (p.life >= p.maxLife) {
         this.scene.remove(p.mesh);
-        p.mesh.geometry.dispose();
-        p.mesh.material.dispose();
+        if (p.mesh.geometry && !p.mesh.geometry.userData?.shared) {
+          p.mesh.geometry.dispose();
+        }
+        p.mesh.material?.dispose();
         this.particles.splice(i, 1);
         continue;
       }
@@ -655,14 +713,13 @@ export class BasePapercraftWorld {
       p.vel.y -= dt * (p.grow < 0 ? 3.2 : 0.15);
       p.mesh.rotation.x += p.spin * dt;
       p.mesh.rotation.z += p.spin * 0.7 * dt;
-      const sc = Math.max(0.05, 1 + p.grow * ratio);
-      p.mesh.scale.setScalar(sc);
+      p.mesh.scale.setScalar(Math.max(0.05, 1 + p.grow * ratio));
       p.mesh.material.opacity = (1 - ratio) * 0.85;
     }
   }
 
-  _updatePaused(dt) {
-    // 1. Hover picking & cursor feedback
+  // Shared hover cursor + prop bounce/wiggle micro-animation (eliminates duplication between _update and _updatePaused!)
+  _updateHoverCursor() {
     const hovered = !this.isDragging ? this._pickInteractable() : null;
     if (hovered !== this.hoveredId) {
       this.hoveredId = hovered;
@@ -670,34 +727,56 @@ export class BasePapercraftWorld {
     } else if (this.isDragging && this.canvas.style.cursor !== 'grabbing') {
       this.canvas.style.cursor = 'grabbing';
     }
+  }
 
-    // 2. Story-specific paused actor feedback (e.g. clicking a pig)
-    this._onPausedUpdate(dt);
-
-    // 3. Clicked prop bounce & hover scale response
-    for (const [id, entry] of this.interactableObjects.entries()) {
-      if (entry.bounce > 0) {
-        entry.bounce = Math.max(0, entry.bounce - dt * 2.4);
+  _updatePropBounce(entry, id, dt, { animateHover = false } = {}) {
+    if (entry.bounce > 0) {
+      entry.bounce = Math.max(0, entry.bounce - dt * 2.4);
+      if (entry.bounceVariant === 1) {
+        entry.obj.rotation.z = Math.sin(entry.bounce * Math.PI * 3) * 0.14 * entry.bounce;
+        const lift = 1 + Math.sin(entry.bounce * Math.PI) * 0.12;
+        const inv = 1 / Math.sqrt(lift);
+        entry.obj.scale.set(inv, lift, inv);
+      } else {
         const pulse = 1 + Math.sin(entry.bounce * Math.PI * 2) * 0.16 * entry.bounce;
         entry.obj.scale.set(pulse, 1 + Math.sin(entry.bounce * Math.PI) * 0.18, pulse);
-      } else if (this.hoveredId === id && entry.obj.userData.popUp?.progress === 1) {
-        entry.obj.scale.setScalar(1.05);
-      } else if (entry.obj.userData.popUp?.progress === 1 && Math.abs(entry.obj.scale.x - 1) > 0.002) {
-        entry.obj.scale.lerp(new THREE.Vector3(1, 1, 1), Math.min(1, dt * 10));
       }
+      return;
+    }
+    if (entry.obj.userData.popUp?.progress !== 1) return;
+    if (this.hoveredId === id) {
+      const hs = animateHover ? 1.05 + Math.sin(this.elapsed * 7) * 0.02 : 1.05;
+      entry.obj.scale.setScalar(hs);
+    } else if (Math.abs(entry.obj.scale.x - 1) > 0.002 || Math.abs(entry.obj.rotation.z) > 0.002) {
+      const alpha = Math.min(1, dt * 10);
+      entry.obj.scale.lerp(this._unitScale, alpha);
+      entry.obj.rotation.z = THREE.MathUtils.lerp(entry.obj.rotation.z, 0, alpha);
+    }
+  }
+
+  // Zero-allocation 3D camera orbit + responsive zoom smoothing
+  _updateCameraOrbit(dt, lerpSpeed) {
+    this._tmpOffset
+      .copy(this.camTargetPos)
+      .sub(this.camTargetLook)
+      .multiplyScalar(this.responsiveDistScale * this.zoomFactor)
+      .applyAxisAngle(this._upVec, this.dragOffset.yaw);
+    this._tmpOffset.y = THREE.MathUtils.clamp(this._tmpOffset.y + this.dragOffset.pitch, 5.5, 24.0);
+    this._tmpDesiredCam.copy(this.camCurrentLook).add(this._tmpOffset);
+    this.camera.position.lerp(this._tmpDesiredCam, Math.min(1, dt * lerpSpeed));
+    this.camera.lookAt(this.camCurrentLook);
+  }
+
+  _updatePaused(dt) {
+    this._updateHoverCursor();
+    this._onPausedUpdate(dt);
+
+    for (const [id, entry] of this.interactableObjects.entries()) {
+      this._updatePropBounce(entry, id, dt, { animateHover: false });
     }
 
-    // 4. Particles triggered by clicks while paused
     this._updateParticles(dt);
-
-    // 5. Smooth 3D Diorama Camera orbit + zoom fine-tuning while paused!
-    const offset = this.camTargetPos.clone().sub(this.camTargetLook);
-    offset.multiplyScalar(this.responsiveDistScale * this.zoomFactor);
-    offset.applyAxisAngle(this._upVec, this.dragOffset.yaw);
-    offset.y = THREE.MathUtils.clamp(offset.y + this.dragOffset.pitch, 5.5, 24.0);
-    const desiredCam = this.camCurrentLook.clone().add(offset);
-    this.camera.position.lerp(desiredCam, Math.min(1, dt * 8.0));
-    this.camera.lookAt(this.camCurrentLook);
+    this._updateCameraOrbit(dt, 8.0);
   }
 
   _update(dt) {
@@ -726,9 +805,10 @@ export class BasePapercraftWorld {
     this._onUpdate(dt);
 
     // 3. Clouds, Stars & Moon
+    const cloudDriftScale = this.bedtimeCalmActive ? 0.35 : 1.0;
     for (const c of this.clouds) {
-      c.position.x = c.userData.baseX + Math.sin(this.elapsed * c.userData.speed) * 2.2;
-      c.position.y += Math.sin(this.elapsed * 0.7 + c.userData.baseX) * 0.0015;
+      c.position.x = c.userData.baseX + Math.sin(this.elapsed * c.userData.speed * cloudDriftScale) * 2.2;
+      c.position.y += Math.sin(this.elapsed * 0.7 * cloudDriftScale + c.userData.baseX) * (this.bedtimeCalmActive ? 0.0005 : 0.0015);
     }
 
     this.currentStarsOpacity = THREE.MathUtils.lerp(
@@ -749,11 +829,7 @@ export class BasePapercraftWorld {
     }
 
     // 4. Interactive hover & bounce feedback + gentle golden sparkle beacons
-    const hovered = !this.isDragging ? this._pickInteractable() : null;
-    if (hovered !== this.hoveredId) {
-      this.hoveredId = hovered;
-      this.canvas.style.cursor = hovered ? 'pointer' : this.isDragging ? 'grabbing' : 'grab';
-    }
+    this._updateHoverCursor();
 
     const isQuietBeacon = this.interactionMode === 'emotional' || this.interactionMode === 'bedtime' || this.bedtimeCalmActive;
     for (const [id, entry] of this.interactableObjects.entries()) {
@@ -767,14 +843,7 @@ export class BasePapercraftWorld {
         entry.beacon.scale.setScalar(s);
       }
 
-      if (entry.bounce > 0) {
-        entry.bounce = Math.max(0, entry.bounce - dt * 2.4);
-        const pulse = 1 + Math.sin(entry.bounce * Math.PI * 2) * 0.16 * entry.bounce;
-        entry.obj.scale.set(pulse, 1 + Math.sin(entry.bounce * Math.PI) * 0.18, pulse);
-      } else if (this.hoveredId === id && entry.obj.userData.popUp?.progress === 1) {
-        const hs = 1.05 + Math.sin(this.elapsed * 7) * 0.02;
-        entry.obj.scale.setScalar(hs);
-      }
+      this._updatePropBounce(entry, id, dt, { animateHover: true });
     }
 
     // 5. Particle physics
@@ -801,14 +870,8 @@ export class BasePapercraftWorld {
     }
 
     // 7. Smooth 3/4 Diorama Camera with gentle user drag orbit + pinch/wheel zoom + device adaptation
-    const camLerp = this.bedtimeCalmActive ? dt * 0.65 : dt * 2.6;
-    this.camCurrentLook.lerp(this.camTargetLook, camLerp);
-    const offset = this.camTargetPos.clone().sub(this.camTargetLook);
-    offset.multiplyScalar(this.responsiveDistScale * this.zoomFactor);
-    offset.applyAxisAngle(this._upVec, this.dragOffset.yaw);
-    offset.y = THREE.MathUtils.clamp(offset.y + this.dragOffset.pitch, 5.5, 24.0);
-    const desiredCam = this.camCurrentLook.clone().add(offset);
-    this.camera.position.lerp(desiredCam, this.bedtimeCalmActive ? dt * 0.65 : dt * 2.8);
-    this.camera.lookAt(this.camCurrentLook);
+    const camSpeed = this.bedtimeCalmActive ? 0.65 : 2.6;
+    this.camCurrentLook.lerp(this.camTargetLook, Math.min(1, dt * camSpeed));
+    this._updateCameraOrbit(dt, this.bedtimeCalmActive ? 0.65 : 2.8);
   }
 }

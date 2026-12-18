@@ -78,12 +78,16 @@ export class CozySoundscape {
 
   init() {
     if (this.ctx) {
-      if (this.ctx.state === 'suspended') this.ctx.resume();
+      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
       return;
     }
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
-    this.ctx = new AudioCtx();
+    try {
+      this.ctx = new AudioCtx();
+    } catch (_) {
+      return;
+    }
 
     this.masterGain = this.ctx.createGain();
     this.masterGain.gain.value = 0.85;
@@ -364,13 +368,51 @@ export class CozySoundscape {
     osc.stop(startTime + duration + 0.05);
   }
 
-  // Soft filtered noise burst helper (paper rustle, wind whoosh, fireplace crackle)
-  _playNoiseBurst({ duration = 0.25, freq = 1200, q = 1.2, vol = 0.25, sweepTo = null } = {}) {
+  // Reusable Web Audio tone helper (eliminates repetitive oscillator + envelope boilerplate!)
+  _playTone({
+    freq,
+    endFreq = null,
+    type = 'sine',
+    startTime = null,
+    duration = 0.25,
+    attack = 0.015,
+    peak = 0.16,
+    dest = null,
+  }) {
+    if (!this.ctx) return;
+    const t = startTime ?? this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    if (endFreq !== null) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), t + Math.max(0.02, duration * 0.85));
+    }
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(peak, t + attack);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    osc.connect(gain);
+    gain.connect(dest || this.sfxGain);
+    osc.start(t);
+    osc.stop(t + duration + 0.04);
+  }
+
+  _playSequence(notes, { step = 0.06, duration = 0.45, type = 'sine', peak = 0.16, attack = 0.015 } = {}) {
     this.init();
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
+    notes.forEach((f, i) => {
+      this._playTone({ freq: f, type, startTime: now + i * step, duration, attack, peak });
+    });
+  }
+
+  // Soft filtered noise burst helper (paper rustle, wind whoosh, fireplace crackle)
+  _playNoiseBurst({ duration = 0.25, freq = 1200, q = 1.2, vol = 0.25, sweepTo = null, startOffset = 0 } = {}) {
+    this.init();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime + Math.max(0, startOffset);
     const sampleRate = this.ctx.sampleRate;
-    const length = Math.floor(sampleRate * duration);
+    const length = Math.max(1, Math.floor(sampleRate * duration));
     const buffer = this.ctx.createBuffer(1, length, sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < length; i++) {
@@ -406,43 +448,21 @@ export class CozySoundscape {
   playPopUp() {
     this.init();
     if (!this.ctx) return;
-    // Tactile staggered paper-fold pops
+    const now = this.ctx.currentTime;
     [0, 0.09, 0.19].forEach((offset, idx) => {
-      const t = this.ctx.currentTime + offset;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(220 + idx * 55, t);
-      osc.frequency.exponentialRampToValueAtTime(420 + idx * 90, t + 0.08);
-      gain.gain.setValueAtTime(0.001, t);
-      gain.gain.linearRampToValueAtTime(0.14, t + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
-      osc.connect(gain);
-      gain.connect(this.sfxGain);
-      osc.start(t);
-      osc.stop(t + 0.14);
+      this._playTone({
+        freq: 220 + idx * 55,
+        endFreq: 420 + idx * 90,
+        startTime: now + offset,
+        duration: 0.12,
+        peak: 0.14,
+      });
     });
     this._playNoiseBurst({ duration: 0.28, freq: 1800, sweepTo: 700, q: 1.0, vol: 0.16 });
   }
 
   playSparkle() {
-    this.init();
-    if (!this.ctx) return;
-    const notes = [880, 1174.66, 1396.91, 1760];
-    notes.forEach((f, i) => {
-      const t = this.ctx.currentTime + i * 0.055;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(f, t);
-      gain.gain.setValueAtTime(0.001, t);
-      gain.gain.linearRampToValueAtTime(0.16, t + 0.01);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
-      osc.connect(gain);
-      gain.connect(this.sfxGain);
-      osc.start(t);
-      osc.stop(t + 0.45);
-    });
+    this._playSequence([880, 1174.66, 1396.91, 1760], { step: 0.055, duration: 0.42, peak: 0.16, attack: 0.01 });
   }
 
   // Narrative sync cue SFX
@@ -451,17 +471,7 @@ export class CozySoundscape {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
     [0, 0.18, 0.36].forEach((off) => {
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(195, now + off);
-      osc.frequency.exponentialRampToValueAtTime(82, now + off + 0.08);
-      gain.gain.setValueAtTime(0.36, now + off);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + off + 0.1);
-      osc.connect(gain);
-      gain.connect(this.sfxGain);
-      osc.start(now + off);
-      osc.stop(now + off + 0.11);
+      this._playTone({ freq: 195, endFreq: 82, type: 'triangle', startTime: now + off, duration: 0.1, attack: 0.004, peak: 0.36 });
     });
   }
 
@@ -470,17 +480,15 @@ export class CozySoundscape {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
     [0, 0.22, 0.44, 0.66].forEach((off, i) => {
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(360 + (i % 2) * 80, now + off);
-      osc.frequency.exponentialRampToValueAtTime(150, now + off + 0.08);
-      gain.gain.setValueAtTime(0.24, now + off);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + off + 0.09);
-      osc.connect(gain);
-      gain.connect(this.sfxGain);
-      osc.start(now + off);
-      osc.stop(now + off + 0.1);
+      this._playTone({
+        freq: 360 + (i % 2) * 80,
+        endFreq: 150,
+        type: 'triangle',
+        startTime: now + off,
+        duration: 0.09,
+        attack: 0.004,
+        peak: 0.24,
+      });
     });
   }
 
@@ -494,17 +502,7 @@ export class CozySoundscape {
     this._playNoiseBurst({ duration: 0.72, freq: 1100, sweepTo: 240, q: 0.85, vol: 0.42 });
     const now = this.ctx.currentTime;
     [0, 0.14, 0.28].forEach((off, i) => {
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(210 - i * 42, now + off);
-      osc.frequency.exponentialRampToValueAtTime(55, now + off + 0.16);
-      gain.gain.setValueAtTime(0.28, now + off);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + off + 0.18);
-      osc.connect(gain);
-      gain.connect(this.sfxGain);
-      osc.start(now + off);
-      osc.stop(now + off + 0.2);
+      this._playTone({ freq: 210 - i * 42, endFreq: 55, startTime: now + off, duration: 0.18, attack: 0.005, peak: 0.28 });
     });
   }
 
@@ -609,83 +607,19 @@ export class CozySoundscape {
   }
 
   playShellShatter() {
-    this.init();
-    if (!this.ctx) return;
-    const chime = [1318.5, 1567.98, 2093.0, 2637.02];
-    chime.forEach((f, i) => {
-      const t = this.ctx.currentTime + i * 0.045;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(f, t);
-      gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.linearRampToValueAtTime(0.16, t + 0.01);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
-      osc.connect(gain);
-      gain.connect(this.sfxGain);
-      osc.start(t);
-      osc.stop(t + 0.6);
-    });
+    this._playSequence([1318.5, 1567.98, 2093.0, 2637.02], { step: 0.045, duration: 0.55, peak: 0.16, attack: 0.01 });
   }
 
   playTridentFlash() {
-    this.init();
-    if (!this.ctx) return;
-    const chord = [392.0, 523.25, 659.25, 1046.5];
-    chord.forEach((f, i) => {
-      const t = this.ctx.currentTime + i * 0.05;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(f, t);
-      gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.linearRampToValueAtTime(0.18, t + 0.04);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
-      osc.connect(gain);
-      gain.connect(this.sfxGain);
-      osc.start(t);
-      osc.stop(t + 0.95);
-    });
+    this._playSequence([392.0, 523.25, 659.25, 1046.5], { step: 0.05, duration: 0.9, type: 'triangle', peak: 0.18, attack: 0.04 });
   }
 
   playSoftGlowChime() {
-    this.init();
-    if (!this.ctx) return;
-    const now = this.ctx.currentTime;
-    const notes = [523.25, 659.25];
-    notes.forEach((f, i) => {
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(f, now + i * 0.11);
-      gain.gain.setValueAtTime(0.0001, now + i * 0.11);
-      gain.gain.linearRampToValueAtTime(0.075, now + i * 0.11 + 0.05);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.11 + 0.72);
-      osc.connect(gain);
-      gain.connect(this.sfxGain);
-      osc.start(now + i * 0.11);
-      osc.stop(now + i * 0.11 + 0.76);
-    });
+    this._playSequence([523.25, 659.25], { step: 0.11, duration: 0.72, peak: 0.075, attack: 0.05 });
   }
 
   playCastleBell() {
-    this.init();
-    if (!this.ctx) return;
-    const now = this.ctx.currentTime;
-    [783.99, 1046.5, 1318.5].forEach((f, i) => {
-      const t = now + i * 0.16;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(f, t);
-      gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.linearRampToValueAtTime(0.16, t + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.85);
-      osc.connect(gain);
-      gain.connect(this.sfxGain);
-      osc.start(t);
-      osc.stop(t + 0.9);
-    });
+    this._playSequence([783.99, 1046.5, 1318.5], { step: 0.16, duration: 0.85, type: 'triangle', peak: 0.16 });
   }
 
   playSongbirdChirp() {
@@ -710,10 +644,73 @@ export class CozySoundscape {
     });
   }
 
-  playPropSfx(id, mode = 'normal') {
+  // Expressive, kid-friendly acoustic foley SFX for pre-literate 4-5yo instant joy!
+  playSheepBaa() {
     this.init();
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
+    // Gentle vibrato formant bleat ("Baa~")
+    const osc = this.ctx.createOscillator();
+    const lfo = this.ctx.createOscillator();
+    const lfoGain = this.ctx.createGain();
+    const filter = this.ctx.createBiquadFilter();
+    const gain = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(340, now);
+    osc.frequency.linearRampToValueAtTime(390, now + 0.08);
+    osc.frequency.linearRampToValueAtTime(310, now + 0.38);
+    lfo.type = 'sine';
+    lfo.frequency.value = 17;
+    lfoGain.gain.value = 18;
+    lfo.connect(lfoGain);
+    lfoGain.connect(osc.frequency);
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(980, now);
+    filter.Q.value = 2.6;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.24, now + 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.sfxGain);
+    osc.start(now);
+    lfo.start(now);
+    osc.stop(now + 0.45);
+    lfo.stop(now + 0.45);
+  }
+
+  playPigGiggle(variant = 0) {
+    this.init();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const notes = variant === 1 ? [520, 660, 780] : [480, 620, 560];
+    notes.forEach((f, i) => {
+      this._playTone({ freq: f, endFreq: f * 1.28, startTime: now + i * 0.085, duration: 0.11, peak: 0.2 });
+    });
+  }
+
+  playWolfSneeze() {
+    this.init();
+    if (!this.ctx) return;
+    // Playful inhale "Ah..." -> accurately audio-clock-scheduled "...CHOO!"
+    this._playTone({ freq: 220, endFreq: 440, type: 'triangle', duration: 0.21, attack: 0.12, peak: 0.16 });
+    this._playNoiseBurst({ duration: 0.34, freq: 1700, sweepTo: 520, q: 1.5, vol: 0.38, startOffset: 0.17 });
+  }
+
+  playDiscoveryFanfare() {
+    this._playSequence([523.25, 659.25, 783.99, 1046.5, 1318.5], { step: 0.085, duration: 0.65, type: 'triangle', peak: 0.18, attack: 0.02 });
+  }
+
+  _playWoodKnock() {
+    const now = this.ctx.currentTime;
+    [0, 0.14].forEach((off, i) => {
+      this._playTone({ freq: 240 + i * 45, endFreq: 110, type: 'triangle', startTime: now + off, duration: 0.11, attack: 0.004, peak: 0.32 });
+    });
+  }
+
+  playPropSfx(id, mode = 'normal', variant = 0) {
+    this.init();
+    if (!this.ctx || !id) return;
 
     // Bedtime & focus calm modes: NEVER play bells, loud bird chirps, or sharp pops — only hushed warm glow chime!
     if (mode === 'bedtime' || mode === 'focus') {
@@ -721,127 +718,45 @@ export class CozySoundscape {
       return;
     }
 
-    if (id === 'wolf_actor') {
-      // Playful huff & puff wind whoosh
-      this._playNoiseBurst({ duration: 0.72, freq: 380, sweepTo: 1150, q: 2.2, vol: 0.4 });
-      return;
-    }
+    if (id.startsWith('sheep_')) return this.playSheepBaa();
+    if (id.startsWith('pig_')) return this.playPigGiggle(variant);
 
-    if (id === 'straw_house' || id === 'hay_bale') {
-      this._playNoiseBurst({ duration: 0.36, freq: 2400, sweepTo: 1200, q: 1.4, vol: 0.28 });
+    // O(1) dictionary lookup for prop sound categories
+    const propDispatch = {
+      wolf_actor: () => (variant === 1 ? this.playDizzyWhistle() : this.playWolfSneeze()),
+      straw_house: () => { this._playNoiseBurst({ duration: 0.36, freq: 2400, sweepTo: 1200, q: 1.4, vol: 0.28 }); this.playSparkle(); },
+      hay_bale: () => { this._playNoiseBurst({ duration: 0.36, freq: 2400, sweepTo: 1200, q: 1.4, vol: 0.28 }); this.playSparkle(); },
+      wood_bridge: () => this._playWoodKnock(),
+      stick_house: () => this._playWoodKnock(),
+      log_pile: () => this._playWoodKnock(),
+      signpost_start: () => this._playWoodKnock(),
+      brick_house: () => this._playSequence([330, 440, 554.37], { step: 0.04, duration: 0.55, type: 'triangle', peak: 0.18, attack: 0.005 }),
+      brick_pile: () => this._playSequence([330, 440, 554.37], { step: 0.04, duration: 0.55, type: 'triangle', peak: 0.18, attack: 0.005 }),
+      mom_house: () => this._playSequence([330, 440, 554.37], { step: 0.04, duration: 0.55, type: 'triangle', peak: 0.18, attack: 0.005 }),
+      brick_chimney: () => { this._playNoiseBurst({ duration: 0.5, freq: 800, sweepTo: 2200, q: 1.8, vol: 0.3 }); this.playSparkle(); },
+      moon_lantern: () => this.playSoftGlowChime(),
+      firework_lantern: () => this.playFireworkPop(),
+      seagull_friend: () => this.playSeagullCall(),
+      sandy_beach: () => this.playOceanWave(),
+      lake_rowboat: () => this.playOceanWave(),
+      kelp_forest: () => this.playOceanWave(),
+      king_trident: () => this.playTridentFlash(),
+      golden_shell_prop: () => this.playShellShatter(),
+      golden_shell_stardust: () => this.playShellShatter(),
+      coral_palace: () => this.playShellShatter(),
+      woodland_songbird: () => (mode === 'emotional' ? this.playSoftGlowChime() : this.playSongbirdChirp()),
+      sun_banner_castle: () => (mode === 'emotional' ? this.playSoftGlowChime() : this.playCastleBell()),
+      magic_golden_flower: () => this.playSoftGlowChime(),
+      royal_cradle_sun: () => this.playSoftGlowChime(),
+      floating_lanterns: () => this.playSoftGlowChime(),
+      paper_moon: () => this.playSoftGlowChime(),
+    };
+
+    const fn = propDispatch[id];
+    if (fn) {
+      fn();
+    } else {
       this.playSparkle();
-      return;
     }
-
-    if (id === 'wood_bridge' || id === 'stick_house' || id === 'log_pile' || id === 'signpost_start') {
-      // Warm wooden knock-knock
-      [0, 0.14].forEach((off, i) => {
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(240 + i * 45, now + off);
-        osc.frequency.exponentialRampToValueAtTime(110, now + off + 0.09);
-        gain.gain.setValueAtTime(0.32, now + off);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + off + 0.11);
-        osc.connect(gain);
-        gain.connect(this.sfxGain);
-        osc.start(now + off);
-        osc.stop(now + off + 0.12);
-      });
-      return;
-    }
-
-    if (id === 'brick_house' || id === 'brick_pile' || id === 'mom_house') {
-      // Sturdy warm masonry tap + cozy hearth chord
-      [330, 440, 554.37].forEach((f, i) => {
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(f, now + i * 0.04);
-        gain.gain.setValueAtTime(0.18, now + i * 0.04);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
-        osc.connect(gain);
-        gain.connect(this.sfxGain);
-        osc.start(now + i * 0.04);
-        osc.stop(now + 0.6);
-      });
-      return;
-    }
-
-    if (id === 'brick_chimney') {
-      // Cozy fireplace pop + steam puff
-      this._playNoiseBurst({ duration: 0.5, freq: 800, sweepTo: 2200, q: 1.8, vol: 0.3 });
-      this.playSparkle();
-      return;
-    }
-
-    if (id.startsWith('sheep_') || id.startsWith('pig_')) {
-      // Cute bouncy dual-tone animal giggle/bleat
-      const base = id.startsWith('sheep_') ? 460 : 540;
-      [0, 0.11].forEach((off, i) => {
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(base + i * 110, now + off);
-        osc.frequency.exponentialRampToValueAtTime(base + 180 + i * 90, now + off + 0.09);
-        gain.gain.setValueAtTime(0.22, now + off);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + off + 0.14);
-        osc.connect(gain);
-        gain.connect(this.sfxGain);
-        osc.start(now + off);
-        osc.stop(now + off + 0.15);
-      });
-      return;
-    }
-
-    if (id === 'firework_lantern') {
-      this.playFireworkPop();
-      return;
-    }
-
-    if (id === 'seagull_friend') {
-      this.playSeagullCall();
-      return;
-    }
-
-    if (id === 'sandy_beach' || id === 'lake_rowboat' || id === 'kelp_forest') {
-      this.playOceanWave();
-      return;
-    }
-
-    if (id === 'king_trident') {
-      this.playTridentFlash();
-      return;
-    }
-
-    if (id === 'golden_shell_prop' || id === 'golden_shell_stardust' || id === 'coral_palace') {
-      this.playShellShatter();
-      return;
-    }
-
-    if (id === 'woodland_songbird') {
-      if (mode === 'emotional') {
-        this.playSoftGlowChime();
-      } else {
-        this.playSongbirdChirp();
-      }
-      return;
-    }
-
-    if (id === 'sun_banner_castle') {
-      if (mode === 'emotional') {
-        this.playSoftGlowChime();
-      } else {
-        this.playCastleBell();
-      }
-      return;
-    }
-
-    if (id === 'magic_golden_flower' || id === 'royal_cradle_sun' || id === 'floating_lanterns' || id === 'paper_moon') {
-      this.playSoftGlowChime();
-      return;
-    }
-
-    this.playSparkle();
   }
 }

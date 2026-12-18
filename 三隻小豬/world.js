@@ -1,7 +1,24 @@
 // 《三隻小豬》專屬 3D 紙雕舞台（繼承共用 BasePapercraftWorld 引擎）
 import * as THREE from '../vendor/three.module.min.js';
-import { BasePapercraftWorld } from '../src/engine/BaseWorld.js?v=23';
+import { BasePapercraftWorld } from '../src/engine/BaseWorld.js?v=25';
 import { createGroundTexture, getRoadZ, getRiverX } from '../src/engine/textures.js?v=22';
+
+// O(1) lookup table for Big Bad Wolf choreography states (replaces verbose if/else chain)
+const WOLF_STATE_CONFIG = {
+  approaching_straw: { pos: [9.8, 0, -4.4], target: [11.8, 0, -0.8], rotY: 0.4 },
+  at_straw:          { target: [13.8, 0, 1.5], rotY: 0.35, knock: true },
+  blowing_straw:     { target: [13.8, 0, 1.5], rotY: 0.35, wind: [[14.1, 1.4, 1.2], [1.8, 0.7, -3.6], 24] },
+  approaching_stick: { pos: [21.6, 0, 1.5], target: [24.4, 0, 1.3], rotY: 0.3 },
+  at_stick:          { target: [26.8, 0, 1.5], rotY: 0.35, knock: true },
+  blowing_stick:     { target: [26.8, 0, 1.5], rotY: 0.35, wind: [[27.2, 1.4, 1.2], [1.8, 0.7, -3.8], 26] },
+  approaching_brick: { pos: [35.0, 0, 1.8], target: [37.6, 0, 1.9], rotY: 0.45 },
+  at_brick:          { startPos: [39.6, 0, 1.9], target: [39.6, 0, 1.9], rotY: 0.52, knockUnlessStart: true },
+  blowing_brick:     { target: [39.6, 0, 1.9], rotY: 0.52, wind: [[40.1, 1.4, 1.7], [2.8, 0.5, -3.2], 26] },
+  dizzy:             { target: [39.3, 0, 2.2], rotY: 0.3 },
+  climbing_chimney:  { target: [43.5, 4.35, -2.5], rotY: 0.0 },
+  steam_blast:       { pos: [43.5, 4.2, -2.5], target: [43.5, 8.6, -2.5], steamBlast: true },
+  fleeing_forest:    { target: [57.5, 0.2, -11.5], rotY: -0.8 },
+};
 import {
   createPaperTree,
   createPaperBush,
@@ -549,59 +566,20 @@ export class ThreeLittlePigsWorld extends BasePapercraftWorld {
     this.wolf.userData.body.rotation.y = 0;
     this.wolf.userData.body.scale.set(1, 1, 1);
 
-    if (wolfState === 'approaching_straw') {
-      this.wolf.position.set(9.8, 0, -4.4);
-      this.wolf.userData.targetPos.set(11.8, 0, -0.8);
-      this.wolf.rotation.y = 0.4;
-    } else if (wolfState === 'at_straw') {
-      this.wolf.userData.targetPos.set(13.8, 0, 1.5);
-      this.wolf.rotation.y = 0.35;
-      this.wolfKnockPulse = 1.0;
-    } else if (wolfState === 'blowing_straw') {
-      this.wolf.userData.targetPos.set(13.8, 0, 1.5);
-      this.wolf.rotation.y = 0.35;
-      this.spawnWindBurst(new THREE.Vector3(14.1, 1.4, 1.2), new THREE.Vector3(1.8, 0.7, -3.6), 24);
-    } else if (wolfState === 'approaching_stick') {
-      this.wolf.position.set(21.6, 0, 1.5);
-      this.wolf.userData.targetPos.set(24.4, 0, 1.3);
-      this.wolf.rotation.y = 0.3;
-    } else if (wolfState === 'at_stick') {
-      this.wolf.userData.targetPos.set(26.8, 0, 1.5);
-      this.wolf.rotation.y = 0.35;
-      this.wolfKnockPulse = 1.0;
-    } else if (wolfState === 'blowing_stick') {
-      this.wolf.userData.targetPos.set(26.8, 0, 1.5);
-      this.wolf.rotation.y = 0.35;
-      this.spawnWindBurst(new THREE.Vector3(27.2, 1.4, 1.2), new THREE.Vector3(1.8, 0.7, -3.8), 26);
-    } else if (wolfState === 'approaching_brick') {
-      this.wolf.position.set(35.0, 0, 1.8);
-      this.wolf.userData.targetPos.set(37.6, 0, 1.9);
-      this.wolf.rotation.y = 0.45;
-    } else if (wolfState === 'at_brick') {
-      if (isSceneStart) {
-        this.wolf.position.set(39.6, 0, 1.9);
+    const cfg = WOLF_STATE_CONFIG[wolfState];
+    if (cfg) {
+      if (cfg.pos) this.wolf.position.set(...cfg.pos);
+      if (cfg.startPos && isSceneStart) this.wolf.position.set(...cfg.startPos);
+      if (cfg.target) this.wolf.userData.targetPos.set(...cfg.target);
+      if (typeof cfg.rotY === 'number') this.wolf.rotation.y = cfg.rotY;
+      if (cfg.knock || (cfg.knockUnlessStart && !isSceneStart)) this.wolfKnockPulse = 1.0;
+      if (cfg.wind) {
+        this.spawnWindBurst(new THREE.Vector3(...cfg.wind[0]), new THREE.Vector3(...cfg.wind[1]), cfg.wind[2]);
       }
-      this.wolf.userData.targetPos.set(39.6, 0, 1.9);
-      this.wolf.rotation.y = 0.52;
-      if (!isSceneStart) this.wolfKnockPulse = 1.0;
-    } else if (wolfState === 'blowing_brick') {
-      this.wolf.userData.targetPos.set(39.6, 0, 1.9);
-      this.wolf.rotation.y = 0.52;
-      this.spawnWindBurst(new THREE.Vector3(40.1, 1.4, 1.7), new THREE.Vector3(2.8, 0.5, -3.2), 26);
-    } else if (wolfState === 'dizzy') {
-      this.wolf.userData.targetPos.set(39.3, 0, 2.2);
-      this.wolf.rotation.y = 0.3;
-    } else if (wolfState === 'climbing_chimney') {
-      this.wolf.userData.targetPos.set(43.5, 4.35, -2.5);
-      this.wolf.rotation.y = 0.0;
-    } else if (wolfState === 'steam_blast') {
-      this.wolf.position.set(43.5, 4.2, -2.5);
-      this.wolf.userData.targetPos.set(43.5, 8.6, -2.5);
-      this.spawnSmokeBurst(new THREE.Vector3(43.5, 4.4, -2.5), 22, true);
-      this.spawnSparkleBurst(new THREE.Vector3(43.5, 4.9, -2.5), 14);
-    } else if (wolfState === 'fleeing_forest') {
-      this.wolf.userData.targetPos.set(57.5, 0.2, -11.5);
-      this.wolf.rotation.y = -0.8;
+      if (cfg.steamBlast) {
+        this.spawnSmokeBurst(new THREE.Vector3(43.5, 4.4, -2.5), 22, true);
+        this.spawnSparkleBurst(new THREE.Vector3(43.5, 4.9, -2.5), 14);
+      }
     }
     this._refreshBeacons();
   }
@@ -794,30 +772,94 @@ export class ThreeLittlePigsWorld extends BasePapercraftWorld {
     const idx = parseInt(id.split('_')[1], 10);
     const pig = this.pigs[idx];
     if (pig) {
+      const clickCount = (this.propClickCounts.get(id) || 0) + 1;
+      this.propClickCounts.set(id, clickCount);
+      const variant = (clickCount - 1) % 2;
       pig.userData.bounceBoost = 1.0;
+      pig.userData.bounceVariant = variant;
       const pos = pig.position.clone().add(new THREE.Vector3(0, 1.3, 0));
-      this.spawnSparkleBurst(pos, 10);
+      this.spawnSparkleBurst(pos, this.interactionMode === 'bedtime' || this.bedtimeCalmActive ? 4 : 12);
+      const chStats = this.getChapterDiscoveryStats();
       this.onInteract({
         id,
         isNew: false,
+        variant,
         discoveredCount: this.discoveredIds.size,
         totalCount: this.getTotalDiscoverables(),
+        chapterDiscovered: chStats.discovered,
+        chapterTotal: chStats.total,
+        justCompletedAll: false,
       });
     }
     return true;
   }
 
-  _onPropEffect(id, pos) {
+  _onBedtimeCalm() {
+    this.dancingPigs.clear();
+    this.boilingSmokeActive = false;
+  }
+
+  // Optional zero-interruption child-helper interactive moments (Ch 5, 6, 8, 9)!
+  triggerHelperAction(action) {
+    if (action === 'help_build_brick') {
+      const pig3 = this.pigs[2];
+      if (pig3) {
+        pig3.userData.bounceBoost = 1.0;
+        pig3.userData.bounceVariant = 1;
+      }
+      this.spawnSparkleBurst(new THREE.Vector3(41.8, 1.6, -1.8), 18);
+      this.spawnSparkleBurst(new THREE.Vector3(39.4, 1.3, -1.5), 10);
+      return 'hammer';
+    }
+    if (action === 'help_wind_straw') {
+      this.spawnWindBurst(new THREE.Vector3(13.6, 1.4, 1.2), new THREE.Vector3(2.2, 0.9, -3.6), 22);
+      if (this.houseShakes.straw) {
+        this.houseShakes.straw.intensity = 0.2;
+        this.houseShakes.straw.remaining = 0.9;
+      }
+      return 'wolf_blow';
+    }
+    if (action === 'help_shield_brick') {
+      for (let i = 0; i < 3; i++) {
+        this.spawnSparkleBurst(new THREE.Vector3(41.2 + i * 1.3, 2.2 + (i === 1 ? 0.9 : 0), -1.4), 12);
+      }
+      this.lightTarget.windowGlow = Math.max(this.lightTarget.windowGlow, 1.15);
+      return 'brick_chord';
+    }
+    if (action === 'help_boil_pot') {
+      this.boilingSmokeActive = true;
+      this.lightTarget.windowGlow = 1.45;
+      this.spawnSmokeBurst(new THREE.Vector3(43.5, 4.4, -2.5), 14, true);
+      this.spawnSparkleBurst(new THREE.Vector3(43.5, 4.7, -2.5), 10);
+      return 'steam_pop';
+    }
+    return 'sparkle';
+  }
+
+  _onPropEffect(id, pos, variant = 0) {
+    const isBedtime = this.interactionMode === 'bedtime' || this.bedtimeCalmActive;
     if (id === 'brick_chimney' || id === 'mom_house' || id === 'brick_house') {
       const smokeOrigin =
         id === 'mom_house'
           ? new THREE.Vector3(-0.8, 4.1, -3.7)
           : new THREE.Vector3(43.5, 4.5, -2.5);
-      this.spawnSmokeBurst(smokeOrigin, 9, id === 'brick_chimney');
+      this.spawnSmokeBurst(smokeOrigin, isBedtime ? 4 : variant === 1 ? 13 : 9, id === 'brick_chimney' || variant === 1);
     } else if (id === 'wolf_actor') {
-      this.spawnWindBurst(pos, new THREE.Vector3(2.5, 1.2, -2.0), 16);
+      this.wolfKnockPulse = 1.0;
+      if (variant === 1) {
+        // Alternate wolf reaction: startled jump + dizzy sparkles!
+        this.spawnSparkleBurst(pos.clone().add(new THREE.Vector3(0, 0.9, 0)), 14);
+      } else {
+        this.spawnWindBurst(pos, new THREE.Vector3(2.5, 1.2, -2.0), 16);
+      }
     } else if (id === 'hay_bale' || id === 'straw_house') {
-      this.spawnWindBurst(pos, new THREE.Vector3(0, 1.8, 0), 12);
+      this.spawnWindBurst(pos, new THREE.Vector3(variant === 1 ? 1.2 : 0, 1.9, 0), variant === 1 ? 18 : 12);
+    } else if (id === 'sheep_1' || id === 'sheep_2') {
+      if (variant === 1) {
+        this.spawnSparkleBurst(pos.clone().add(new THREE.Vector3(0, 0.3, 0)), 10);
+      }
+    } else if (id === 'moon_lantern') {
+      this.spawnSparkleBurst(pos, isBedtime ? 5 : variant === 1 ? 16 : 10);
     }
   }
 
@@ -838,15 +880,32 @@ export class ThreeLittlePigsWorld extends BasePapercraftWorld {
     }
   }
 
+  // Shared 2-variant pig click bounce helper (DRY across _onPausedUpdate & _onUpdate)
+  _applyPigBounce(pig, dt, { additive = false } = {}) {
+    const body = pig.userData.body;
+    if (pig.userData.bounceBoost > 0) {
+      pig.userData.bounceBoost = Math.max(0, pig.userData.bounceBoost - dt * 2.4);
+      const b = pig.userData.bounceBoost;
+      if (pig.userData.bounceVariant === 1) {
+        const yOff = Math.abs(Math.sin(b * Math.PI * 2)) * 0.76;
+        const zOff = Math.sin(b * Math.PI * 4) * 0.24;
+        body.position.y = additive ? body.position.y + yOff : yOff;
+        body.rotation.z = additive ? body.rotation.z + zOff : zOff;
+      } else {
+        const yOff = Math.sin(b * Math.PI) * 0.9;
+        body.position.y = additive ? body.position.y + yOff : yOff;
+        body.rotation.y = Math.sin(b * Math.PI * 2) * 0.65;
+      }
+      return;
+    }
+    const alpha = Math.min(1, dt * (additive ? 6 : 8));
+    if (Math.abs(body.rotation.y) > 0.002) body.rotation.y = THREE.MathUtils.lerp(body.rotation.y, 0, alpha);
+    if (!additive && Math.abs(body.rotation.z) > 0.002) body.rotation.z = THREE.MathUtils.lerp(body.rotation.z, 0, alpha);
+  }
+
   _onPausedUpdate(dt) {
     for (const pig of this.pigs) {
-      if (pig.userData.bounceBoost > 0) {
-        pig.userData.bounceBoost = Math.max(0, pig.userData.bounceBoost - dt * 2.4);
-        pig.userData.body.position.y = Math.sin(pig.userData.bounceBoost * Math.PI) * 0.9;
-        pig.userData.body.rotation.y = Math.sin(pig.userData.bounceBoost * Math.PI * 2) * 0.65;
-      } else if (Math.abs(pig.userData.body.rotation.y) > 0.002) {
-        pig.userData.body.rotation.y = THREE.MathUtils.lerp(pig.userData.body.rotation.y, 0, dt * 8);
-      }
+      this._applyPigBounce(pig, dt, { additive: false });
     }
   }
 
@@ -980,13 +1039,7 @@ export class ThreeLittlePigsWorld extends BasePapercraftWorld {
         pig.userData.body.rotation.z = Math.sin(pig.userData.hopPhase) * 0.06 * dance;
       }
 
-      if (pig.userData.bounceBoost > 0) {
-        pig.userData.bounceBoost = Math.max(0, pig.userData.bounceBoost - dt * 2.4);
-        pig.userData.body.position.y += Math.sin(pig.userData.bounceBoost * Math.PI) * 0.9;
-        pig.userData.body.rotation.y = Math.sin(pig.userData.bounceBoost * Math.PI * 2) * 0.65;
-      } else {
-        pig.userData.body.rotation.y = THREE.MathUtils.lerp(pig.userData.body.rotation.y, 0, dt * 6);
-      }
+      this._applyPigBounce(pig, dt, { additive: true });
 
       pig.rotation.y = THREE.MathUtils.lerp(pig.rotation.y, pig.userData.targetRotY, dt * 4);
       this._applyGroundSupport(pig);
@@ -1067,7 +1120,8 @@ export class ThreeLittlePigsWorld extends BasePapercraftWorld {
 
     // 5. Ambient cozy chimney smoke (only once the brick house is actually built!)
     this.smokeTimer += dt;
-    if (this.smokeTimer > (this.boilingSmokeActive ? 0.35 : 0.9)) {
+    const smokeInterval = this.bedtimeCalmActive ? 2.1 : this.boilingSmokeActive ? 0.35 : 0.9;
+    if (this.smokeTimer > smokeInterval) {
       this.smokeTimer = 0;
       if (this.currentSceneIndex <= 1) {
         this.spawnSmokeBurst(new THREE.Vector3(-0.85, 4.0, -3.75), 1, false);
